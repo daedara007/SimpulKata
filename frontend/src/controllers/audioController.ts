@@ -114,6 +114,9 @@ export function useAudioController() {
       tokensUsed: data.tokens_used || 0,
     };
 
+    // Kosongkan berkas pada kartu unggahan setelah transkrip berhasil agar tidak memicu unggah ulang tak sengaja
+    clearFile();
+
     if (callback) {
       callback(data);
     }

@@ -59,7 +59,7 @@
         >
           <span>Semua</span>
           <span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/20 text-white">
-            {{ totalRecords }}
+            {{ allTotalRecords }}
           </span>
         </button>
         <button
@@ -128,9 +128,9 @@
       </div>
     </div>
 
-    <!-- Empty State: Belum Ada Riwayat Sama Sekali -->
+    <!-- Empty State: Belum Ada Riwayat Sama Sekali (hanya ketika filter "Semua" tanpa pencarian) -->
     <div
-      v-else-if="totalRecords === 0 || historyList.length === 0"
+      v-else-if="statusFilter === 'all' && !searchQuery.trim() && totalRecords === 0 && historyList.length === 0"
       class="text-center py-16 px-6 rounded-3xl border border-dashed border-slate-800 bg-slate-900/30 space-y-4"
     >
       <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
@@ -157,13 +157,25 @@
       </div>
     </div>
 
-    <!-- Empty State: Filter atau Pencarian Tidak Cocok -->
+    <!-- Empty State: Filter Status atau Pencarian Tidak Memiliki Data -->
     <div
       v-else-if="filteredHistoryList.length === 0"
       class="text-center py-12 px-6 rounded-2xl border border-dashed border-slate-800 bg-slate-900/30 space-y-3"
     >
-      <p class="text-sm font-semibold text-slate-300">Tidak ada berkas yang cocok dengan pencarian</p>
-      <p class="text-xs text-slate-500">Coba periksa kata kunci pencarian atau ganti filter status ke "Semua".</p>
+      <p class="text-sm font-semibold text-slate-300">
+        {{
+          statusFilter !== 'all' && !searchQuery.trim()
+            ? `Belum ada riwayat transkripsi berstatus "${formatStatusLabel(statusFilter)}"`
+            : 'Tidak ada berkas yang cocok dengan filter atau pencarian'
+        }}
+      </p>
+      <p class="text-xs text-slate-500">
+        {{
+          statusFilter !== 'all' && !searchQuery.trim()
+            ? 'Semua riwayat transkripsi Anda masih tersimpan. Ubah filter kembali ke "Semua" untuk melihatnya.'
+            : 'Coba periksa kata kunci pencarian atau ganti filter status ke "Semua".'
+        }}
+      </p>
       <button
         type="button"
         class="text-xs text-indigo-400 hover:text-indigo-300 underline font-medium cursor-pointer"
@@ -352,6 +364,7 @@ const { setHistoryCount } = useCurrentUser();
 const {
   historyList,
   totalRecords,
+  allTotalRecords,
   currentPage,
   totalPages,
   isLoadingHistory,
@@ -467,7 +480,7 @@ async function executeDelete() {
   try {
     const success = await deleteHistoryItem(itemToDelete.value.id);
     if (success) {
-      setHistoryCount(totalRecords.value);
+      setHistoryCount(allTotalRecords.value);
       cancelDelete();
     } else {
       deleteErrorMessage.value = 'Gagal menghapus data riwayat transkripsi.';

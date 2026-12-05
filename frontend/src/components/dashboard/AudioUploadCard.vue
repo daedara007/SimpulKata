@@ -421,7 +421,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onUnmounted } from 'vue';
+import { ref, watch, onUnmounted } from 'vue';
 import {
   formatFileSize,
   getFileExtension,
@@ -430,7 +430,7 @@ import {
   disablePageExitGuard,
 } from '../../utils';
 
-defineProps<{
+const props = defineProps<{
   selectedFile: File | null;
   isLoading: boolean;
   loadingMessage: string;
@@ -455,9 +455,15 @@ const emit = defineEmits<{
 const inputMode = ref<'upload' | 'record'>('upload');
 
 function setInputMode(mode: 'upload' | 'record') {
-  if (isRecording.value) return;
+  if (isRecording.value || props.isLoading || mode === inputMode.value) return;
   inputMode.value = mode;
   recordingError.value = '';
+  if (fileInputRef.value) {
+    fileInputRef.value.value = '';
+  }
+  cleanupRecordingPreview();
+  emit('clear-file');
+  emit('clear-error');
 }
 
 // -------------------------------------------------------------
@@ -720,7 +726,7 @@ function stopRecording() {
   disablePageExitGuard();
 }
 
-function resetRecording() {
+function cleanupRecordingPreview() {
   stopRecording();
   if (audioPlayerRef.value) {
     audioPlayerRef.value.pause();
@@ -735,8 +741,27 @@ function resetRecording() {
   }
   recordingTimer.value = 0;
   recordingError.value = '';
+}
+
+function resetRecording() {
+  cleanupRecordingPreview();
   emit('clear-file');
 }
+
+// Sinkronkan pembersihan DOM input/pratinjau ketika parent mengosongkan selectedFile (misal pasca transkrip selesai)
+watch(
+  () => props.selectedFile,
+  (newFile) => {
+    if (!newFile) {
+      if (fileInputRef.value) {
+        fileInputRef.value.value = '';
+      }
+      if (audioPlaybackUrl.value || recordedDurationSeconds.value > 0) {
+        cleanupRecordingPreview();
+      }
+    }
+  }
+);
 
 onUnmounted(() => {
   stopRecording();

@@ -15,6 +15,7 @@ export type HistoryStatusFilter = 'all' | 'completed' | 'failed';
 export function useHistoryController() {
   const historyList = ref<TranscriptItem[]>([]);
   const totalRecords = ref<number>(0);
+  const allTotalRecords = ref<number>(0);
   const currentPage = ref<number>(1);
   const totalPages = ref<number>(1);
   const selectedHistoryId = ref<string>('');
@@ -51,6 +52,9 @@ export function useHistoryController() {
         }
 
         totalRecords.value = (response as any).totalRecords ?? rawData?.pagination?.total ?? historyList.value.length;
+        if (statusFilter.value === 'all') {
+          allTotalRecords.value = totalRecords.value;
+        }
         currentPage.value = (response as any).page ?? rawData?.pagination?.page ?? page;
         totalPages.value = (response as any).totalPages ?? rawData?.pagination?.totalPages ?? 1;
 
@@ -104,6 +108,9 @@ export function useHistoryController() {
         const newPage = historyList.value.length === 1 && currentPage.value > 1
           ? currentPage.value - 1
           : currentPage.value;
+        if (statusFilter.value !== 'all' && allTotalRecords.value > 0) {
+          allTotalRecords.value -= 1;
+        }
         await fetchHistory(newPage);
         return true;
       }
@@ -117,6 +124,7 @@ export function useHistoryController() {
   return {
     historyList,
     totalRecords,
+    allTotalRecords,
     currentPage,
     totalPages,
     selectedHistoryId,
