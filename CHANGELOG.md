@@ -7,6 +7,18 @@ dan mengikuti prinsip [Semantic Versioning (SemVer)](https://semver.org/spec/v2.
 
 ---
 
+## [1.0.2] - 2026-12-06 - Rilis Stabil (Production Environment & Perbaikan UI Unggah/Riwayat)
+
+### Changed
+- **Aktivasi Mode Production (`backend/.env`, `docker-compose.yml`, `server.ts`)**: Menetapkan `NODE_ENV=production` dan memperbarui konfigurasi CORS multi-origin (`https://simpulkata.fragpoint.my.id`, `http://localhost:8080`, beserta dukungan metode `PATCH`) serta sanitasi pesan error 500 untuk kesiapan deploy publik.
+- **Finalisasi Versi Stabil `v1.0.2`**: Menghapus label prarilis `-beta` pada seluruh manifest aplikasi (`backend`, `frontend`, `scripts/blackbox`), endpoint `/api/health`, badge antarmuka, serta skrip verifikasi.
+
+### Fixed
+- **Pembersihan State Unggahan & Perekaman (`AudioUploadCard.vue`, `audioController.ts`)**: Mengosongkan berkas yang dipilih dan pratinjau rekaman secara otomatis setelah transkripsi berhasil selesai maupun saat berpindah antar-tab `Unggah Berkas` dan `Rekam Langsung`.
+- **Empty State & Counter Tab Filter Riwayat (`HistoryView.vue`, `historyController.ts`)**: Memisahkan `allTotalRecords` agar badge jumlah tab `Semua` tidak ikut menjadi `0` ketika memfilter `Selesai`/`Gagal`, serta menampilkan pesan kosong khusus filter beserta tombol reset alih-alih pesan *"Belum Ada Transkripsi"*.
+
+---
+
 ## [1.0.2-beta] - 2026-11-28 - Bugfix UI Ubah Kata Sandi, Pembaruan Paket Beranda, & Pengujian IPPL Penuh
 
 ### Fixed

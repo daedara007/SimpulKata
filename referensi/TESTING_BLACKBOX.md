@@ -1,10 +1,10 @@
 # 📋 Dokumen Pengujian Perangkat Lunak — Black-Box Testing
 
 **Proyek**: SimpulKata (Platform Transkripsi Audio & Rangkuman AI)  
-**Versi Aplikasi**: `v1.0.1-beta`  
+**Versi Aplikasi**: `v1.0.2`  
 **Mata Kuliah**: Implementasi dan Pengujian Perangkat Lunak (IPPL)  
 **Pengembang / Penguji**: Kevin Jonathan Wijaya (NIM: 11241040)  
-**Tanggal Pengujian**: 27 November 2026  
+**Tanggal Pengujian**: 6 Desember 2026  
 **Referensi Kebutuhan**: `referensi/SRS.md` (UC-01 s/d UC-18), `referensi/SDD.md`, `referensi/Sequence/SD-01..SD-18`
 
 ---
@@ -17,8 +17,8 @@ Pengujian **Black-Box** dilakukan untuk memverifikasi fungsionalitas sistem dari
 2. ***Boundary Value Analysis* (BVA)**: Menguji nilai batas kritis (contoh: ukuran berkas maksimal `200 MB`, file kosong `0 bytes`, panjang password min `8` karakter, kode OTP `6` digit, penambahan kuota manual admin rentang `1..10.000` menit, saldo kuota `0` detik).
 3. ***Use Case & Error Handling Testing***: Memastikan alur utama (*Happy Case*), alur penolakan (*Bad Case*), dan kondisi keamanan/edge (*Edge/Security Case*) berjalan sesuai spesifikasi.
 
-> **Catatan Bukti Pengujian (Terverifikasi 28 November 2026)**:
-> - Test case bertanda **`[Puppeteer Verified]`** telah dijalankan secara otomatis menggunakan Chromium *headless* melalui skrip [`scripts/blackbox/run-blackbox.mjs`](../scripts/blackbox/run-blackbox.mjs) terhadap aplikasi aktif (`http://localhost:8080`, `v1.0.1-beta`) dengan **52/52 skenario lolos (0 gagal)** dan menghasilkan **43 tangkapan layar PNG aktual** di direktori `referensi/screenshots/`.
+> **Catatan Bukti Pengujian (Terverifikasi 6 Desember 2026)**:
+> - Test case bertanda **`[Puppeteer Verified]`** telah dijalankan secara otomatis menggunakan Chromium *headless* melalui skrip [`scripts/blackbox/run-blackbox.mjs`](../scripts/blackbox/run-blackbox.mjs) terhadap aplikasi aktif (`http://localhost:8080`, `v1.0.2`, `NODE_ENV=production`) dengan **52/52 skenario lolos (0 gagal)** dan menghasilkan **43 tangkapan layar PNG aktual** di direktori `referensi/screenshots/`.
 > - Test case bertanda **`[API Verified]`** diverifikasi langsung ke backend `http://localhost:3000`.
 > - **Temuan Bug Nyata saat Eksekusi Black-Box (`BB-15`)**: Saat menguji ubah kata sandi melalui UI modal profil, ditemukan bahwa pesan sukses `pwdSuccessMessage` sempat langsung terhapus oleh pemanggilan `resetPasswordForm()` sebelum dirender ke layar. Perbaikan telah diterapkan pada `frontend/src/controllers/useProfileController.ts`, di-*rebuild*, dan diverifikasi kembali hingga tampil sempurna (`screenshots/BB-15_change_password.png`).
 
@@ -139,7 +139,7 @@ Pengujian **Black-Box** dilakukan untuk memverifikasi fungsionalitas sistem dari
 
 | ID | Kategori | Skenario Pengujian | Tipe | Langkah Pengujian & Data Uji | Expected Result | Actual Result | Status | Bukti / Screenshot |
 |---|---|---|---|---|---|---|---|---|
-| **BB-53** | Health | Healthcheck backend API & versi | Happy | `GET /api/health` | `200 OK`, mengembalikan `version: "1.0.1-beta"` | `[API Verified]` `HTTP 200`, `"version":"1.0.1-beta"` | Pass | Output Puppeteer & `curl` |
+| **BB-53** | Health | Healthcheck backend API & versi | Happy | `GET /api/health` | `200 OK`, mengembalikan `version: "1.0.2"` (`production`) | `[API Verified]` `HTTP 200`, `"version":"1.0.2"`, `"environment":"production"` | Pass | Output Puppeteer & `curl` |
 | **BB-54** | Health | Healthcheck koneksi PostgreSQL | Happy | `GET /health/db` | `200 OK`, `database: "connected"`, versi PostgreSQL 15 | `[API Verified]` `HTTP 200`, `database: "connected"` | Pass | Output Puppeteer & `curl` |
 | **BB-55** | Mobile UI | Tata letak Dashboard & Riwayat pada layar ponsel (`375px`) | Happy | Buka `/dashboard` & `/history` dengan Puppeteer Mobile (`375x812`) | Navigasi bawah mobile tampil rapi, filter tab Riwayat `w-fit`, tanpa horizontal overflow | `[Puppeteer Verified]` `scrollWidth <= innerWidth (true)`, UI bersih | Pass | [BB-55_mobile_history_375px.png](screenshots/BB-55_mobile_history_375px.png) |
 | **BB-56** | Proxy / Tunnel | Akses aplikasi via Reverse Proxy / Cloudflare Tunnel HTTPS & Landing Page Paket/FAQ | Happy | Akses `/` (paket kuota & FAQ terbaru) serta pastikan seluruh request `/api/*` relatif | Paket kuota Midtrans (Rp 50rb/100rb/250rb) & FAQ terbaru tampil, jalur relatif berjalan via tunnel HTTPS | `[Puppeteer Verified]` Kartu paket & FAQ terbaru tampil rapi; jalur proxy relatif aktif | Pass | [BB-00_landing_pricing.png](screenshots/BB-00_landing_pricing.png), [BB-00_landing_faq.png](screenshots/BB-00_landing_faq.png) |
@@ -148,9 +148,9 @@ Pengujian **Black-Box** dilakukan untuk memverifikasi fungsionalitas sistem dari
 
 ## 4. Lampiran: Re-Verifikasi Temuan QA Awal (`testingippl.md`)
 
-Seluruh temuan kritis dan fungsional dari review QA fase awal (`CR-01` s/d `CR-19`) telah diaudit kembali terhadap basis kode **`v1.0.1-beta`** dengan hasil berikut:
+Seluruh temuan kritis dan fungsional dari review QA fase awal (`CR-01` s/d `CR-19`) telah diaudit kembali terhadap basis kode **`v1.0.2`** dengan hasil berikut:
 
-| ID Temuan | Ringkasan Masalah Lama | Perbaikan pada `v1.0.1-beta` | Status Akhir |
+| ID Temuan | Ringkasan Masalah Lama | Perbaikan pada `v1.0.2` | Status Akhir |
 |---|---|---|---|
 | **CR-01** | Fallback hardcoded `JWT_SECRET` di `server.js` | Dihapus; menggunakan secret dari `.env` (`server.ts`) | **Resolved (Pass)** |
 | **CR-02** | Durasi audio 0 detik lolos diproses gratis | Ditolak `400 INVALID_AUDIO_FILE` jika durasi `<= 0` | **Resolved (Pass)** |
@@ -171,7 +171,7 @@ Seluruh temuan kritis dan fungsional dari review QA fase awal (`CR-01` s/d `CR-1
 
 ## 5. Lampiran Visual — Galeri Tangkapan Layar Pengujian Black-Box (43 Gambar Aktual)
 
-Seluruh tangkapan layar di bawah ini dihasilkan secara otomatis oleh skrip [`scripts/blackbox/run-blackbox.mjs`](../scripts/blackbox/run-blackbox.mjs) menggunakan Chromium *headless* terhadap sistem yang berjalan pada `v1.0.1-beta`.
+Seluruh tangkapan layar di bawah ini dihasilkan secara otomatis oleh skrip [`scripts/blackbox/run-blackbox.mjs`](../scripts/blackbox/run-blackbox.mjs) menggunakan Chromium *headless* terhadap sistem yang berjalan pada `v1.0.2`.
 
 ### 5.1. Landing Page, Paket Kuota, & FAQ (`BB-56`)
 

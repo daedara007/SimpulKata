@@ -1,7 +1,7 @@
 # 🔬 Dokumen Pengujian Perangkat Lunak — White-Box Testing
 
 **Proyek**: SimpulKata (Platform Transkripsi Audio & Rangkuman AI)  
-**Versi Aplikasi**: `v1.0.1-beta`  
+**Versi Aplikasi**: `v1.0.2`  
 **Mata Kuliah**: Implementasi dan Pengujian Perangkat Lunak (IPPL)  
 **Pengembang / Penguji**: Kevin Jonathan Wijaya (NIM: 11241040)  
 **Tanggal Pengujian**: 27 November 2026  

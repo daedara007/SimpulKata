@@ -19,6 +19,8 @@ services:
     env_file:
       - ./backend/.env
     environment:
+      - NODE_ENV=production
+      - FRONTEND_URL=https://simpulkata.fragpoint.my.id,http://localhost:8080
       - DB_URL=postgres://admin:secretpassword@db:5432/simpulkata_db
     depends_on:
       - db

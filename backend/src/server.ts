@@ -48,12 +48,24 @@ const fastify = Fastify({
 // PLUGIN: @fastify/cors
 // Mengizinkan request dari frontend Vue.js
 // ----------------------------------------------------------
+const allowedProductionOrigins = (
+  process.env.FRONTEND_URL || 'https://simpulkata.fragpoint.my.id,http://localhost:8080'
+)
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 fastify.register(cors, {
-  origin:
-    process.env.NODE_ENV === 'production'
-      ? process.env.FRONTEND_URL || 'http://localhost:8080'
-      : true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  origin: (origin, cb) => {
+    if (!origin || process.env.NODE_ENV !== 'production') {
+      return cb(null, true);
+    }
+    if (allowedProductionOrigins.includes(origin)) {
+      return cb(null, true);
+    }
+    return cb(new Error('Origin tidak diizinkan oleh CORS'), false);
+  },
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   credentials: true,
 });
 
@@ -112,7 +124,7 @@ const healthHandler = async () => {
   return {
     status: 'ok',
     service: 'SimpulKata Backend',
-    version: '1.0.2-beta',
+    version: '1.0.2',
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development',
   };
