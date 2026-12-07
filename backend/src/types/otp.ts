@@ -5,6 +5,7 @@ export interface OtpRequestRow {
   user_id: string;
   otp_code: string;
   context: OtpContext;
+  target_email?: string | null;
   expires_at: Date | string;
   is_used: boolean;
   created_at: Date | string;
@@ -14,6 +15,7 @@ export interface CreateOtpDTO {
   userId: string;
   otpCode: string;
   context?: OtpContext;
+  targetEmail?: string | null;
   minutesValid?: number;
 }
 

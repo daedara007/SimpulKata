@@ -19,13 +19,14 @@ export class OtpModel {
     userId,
     otpCode,
     context = 'registration',
+    targetEmail = null,
     minutesValid = 5,
   }: CreateOtpDTO): Promise<OtpRequestRow> {
     const res = await db.query<OtpRequestRow>(
-      `INSERT INTO otp_requests (user_id, otp_code, context, expires_at)
-       VALUES ($1, $2, $3, NOW() + ($4 || ' minutes')::INTERVAL)
-       RETURNING id, user_id, otp_code, context, expires_at, is_used, created_at`,
-      [userId, otpCode, context, minutesValid]
+      `INSERT INTO otp_requests (user_id, otp_code, context, target_email, expires_at)
+       VALUES ($1, $2, $3, $4, NOW() + ($5 || ' minutes')::INTERVAL)
+       RETURNING id, user_id, otp_code, context, target_email, expires_at, is_used, created_at`,
+      [userId, otpCode, context, targetEmail, minutesValid]
     );
     return res.rows[0];
   }
@@ -39,7 +40,7 @@ export class OtpModel {
     context = 'registration',
   }: FindOtpDTO): Promise<OtpRequestRow | null> {
     const res = await db.query<OtpRequestRow>(
-      `SELECT id, user_id, otp_code, context, expires_at, is_used, created_at
+      `SELECT id, user_id, otp_code, context, target_email, expires_at, is_used, created_at
        FROM otp_requests
        WHERE user_id = $1
          AND otp_code = $2

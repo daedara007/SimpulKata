@@ -4,14 +4,27 @@ import userController from '../src/controllers/userController';
 import userModel from '../src/models/userModel';
 import sessionModel from '../src/models/sessionModel';
 import quotaMutationModel from '../src/models/quotaMutationModel';
+import otpModel from '../src/models/otpModel';
 
 vi.mock('bcrypt');
 vi.mock('../src/models/userModel', () => {
   const mock = {
     getPasswordHash: vi.fn(),
     updatePassword: vi.fn(),
+    findByEmail: vi.fn(),
+    updateEmail: vi.fn(),
   };
   return { default: mock, userModel: mock };
+});
+vi.mock('../src/models/otpModel', () => {
+  const mock = {
+    create: vi.fn(),
+    findLatestValid: vi.fn(),
+    markAsUsed: vi.fn(),
+    invalidatePrevious: vi.fn(),
+    getCooldown: vi.fn(),
+  };
+  return { default: mock, otpModel: mock };
 });
 vi.mock('../src/models/sessionModel', () => {
   const mock = { deleteByUserId: vi.fn() };
@@ -130,5 +143,57 @@ describe('White-Box: userController (changePassword & getQuotaMutations)', () =>
     await userController.getQuotaMutations(req, reply);
     expect(reply.statusCode).toBe(200);
     expect(quotaMutationModel.getUserMutations).toHaveBeenCalledWith('u1', { page: 1, limit: 15, type: 'CREDIT' });
+  });
+
+  it('WB-USR-08: menolak verifyEmailChange jika newEmail berbeda dari target_email OTP (EMAIL_MISMATCH)', async () => {
+    vi.mocked(otpModel.findLatestValid).mockResolvedValue({
+      id: 'otp-1',
+      user_id: 'u1',
+      otp_code: '123456',
+      context: 'email_change',
+      target_email: 'emaila@example.com',
+      expires_at: new Date(Date.now() + 60000),
+      is_used: false,
+      created_at: new Date(),
+    });
+
+    const req: any = {
+      user: { id: 'u1' },
+      body: { otpCode: '123456', newEmail: 'emailb@example.com' },
+    };
+    const reply = createMockReply();
+    await userController.verifyEmailChange(req, reply);
+
+    expect(reply.statusCode).toBe(400);
+    expect(reply.payload.code).toBe('EMAIL_MISMATCH');
+    expect(userModel.updateEmail).not.toHaveBeenCalled();
+    expect(otpModel.markAsUsed).not.toHaveBeenCalled();
+  });
+
+  it('WB-USR-09: berhasil verifyEmailChange jika otpCode valid dan newEmail cocok dengan target_email', async () => {
+    vi.mocked(otpModel.findLatestValid).mockResolvedValue({
+      id: 'otp-1',
+      user_id: 'u1',
+      otp_code: '123456',
+      context: 'email_change',
+      target_email: 'emaila@example.com',
+      expires_at: new Date(Date.now() + 60000),
+      is_used: false,
+      created_at: new Date(),
+    });
+    vi.mocked(userModel.findByEmail).mockResolvedValue(null);
+    vi.mocked(userModel.updateEmail).mockResolvedValue({ id: 'u1', email: 'emaila@example.com' } as any);
+    vi.mocked(otpModel.markAsUsed).mockResolvedValue(true);
+
+    const req: any = {
+      user: { id: 'u1' },
+      body: { otpCode: '123456', newEmail: 'EmailA@example.com' },
+    };
+    const reply = createMockReply();
+    await userController.verifyEmailChange(req, reply);
+
+    expect(reply.statusCode).toBe(200);
+    expect(userModel.updateEmail).toHaveBeenCalledWith('u1', 'emaila@example.com');
+    expect(otpModel.markAsUsed).toHaveBeenCalledWith('otp-1');
   });
 });

@@ -245,6 +245,13 @@ const start = async () => {
     fastify.log.info('[Startup] Menguji koneksi ke database...');
     await db.testConnection();
 
+    // Pastikan kolom target_email tersedia pada otp_requests untuk mengikat OTP ganti email
+    try {
+      await db.query(`ALTER TABLE otp_requests ADD COLUMN IF NOT EXISTS target_email VARCHAR(255) DEFAULT NULL`);
+    } catch (schemaErr: any) {
+      fastify.log.warn({ err: schemaErr }, '[Startup] Gagal memverifikasi kolom target_email pada otp_requests');
+    }
+
     // Pembersihan transkrip berstatus 'processing' yang menggantung akibat restart/crash (CR-19, TC-TRS-010)
     try {
       const affectedRows = await transcriptModel.cleanupHangingProcessing();

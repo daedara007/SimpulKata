@@ -63,9 +63,10 @@ CREATE INDEX IF NOT EXISTS idx_user_sessions_expires_at ON user_sessions (expire
 CREATE TABLE IF NOT EXISTS otp_requests (
     id          UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id     UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    otp_code    VARCHAR(6)   NOT NULL,
-    context     VARCHAR(50)  NOT NULL DEFAULT 'registration',
-    expires_at  TIMESTAMP    NOT NULL,
+    otp_code     VARCHAR(6)   NOT NULL,
+    context      VARCHAR(50)  NOT NULL DEFAULT 'registration',
+    target_email VARCHAR(255) DEFAULT NULL,
+    expires_at   TIMESTAMP    NOT NULL,
     is_used     BOOLEAN      NOT NULL DEFAULT FALSE,
     created_at  TIMESTAMP    NOT NULL DEFAULT NOW()
 );

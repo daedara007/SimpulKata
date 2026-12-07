@@ -117,6 +117,7 @@ Database: PostgreSQL 15 (`simpulkata_db`). Skrip inisialisasi: `backend/init.sql
 | `user_id` | UUID (FK -> users.id) | Pemilik OTP (CASCADE on delete) |
 | `otp_code` | VARCHAR(6) | Kode OTP 6-digit numerik |
 | `context` | VARCHAR(50) | Konteks OTP (Default: `'registration'`) |
+| `target_email` | VARCHAR(255) | Email tujuan OTP (khusus konteks `'email_change'`) |
 | `expires_at` | TIMESTAMP | Waktu kedaluwarsa OTP (5 menit dari dibuat) |
 | `is_used` | BOOLEAN | Status apakah kode telah digunakan |
 | `created_at` | TIMESTAMP | Waktu penerbitan OTP |

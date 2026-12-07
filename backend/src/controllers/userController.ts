@@ -192,11 +192,12 @@ export class UserController {
           // Generate 6-Digit OTP baru (SD-04 Langkah 13)
           const otpCode = crypto.randomInt(100000, 999999).toString();
 
-          // Simpan OTP ke tabel otp_requests (SD-04 Langkah 14)
+          // Simpan OTP ke tabel otp_requests beserta alamat email tujuan (SD-04 Langkah 14)
           await otpModel.create({
             userId,
             otpCode,
             context: 'email_change',
+            targetEmail: normalizedNewEmail,
             minutesValid: 5,
           });
 
@@ -310,6 +311,16 @@ export class UserController {
           status: 'error',
           code: 'INVALID_OTP',
           message: 'Kode OTP tidak valid atau sudah kedaluwarsa.',
+        });
+      }
+
+      // 1b. Pastikan newEmail cocok persis dengan target_email yang dikirimi OTP
+      const boundTargetEmail = validOtp.target_email?.toLowerCase().trim();
+      if (!boundTargetEmail || boundTargetEmail !== normalizedNewEmail) {
+        return reply.status(400).send({
+          status: 'error',
+          code: 'EMAIL_MISMATCH',
+          message: 'Alamat email baru tidak sesuai dengan alamat email tujuan kode OTP.',
         });
       }
 
