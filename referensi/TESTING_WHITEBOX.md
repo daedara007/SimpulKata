@@ -4,7 +4,7 @@
 **Versi Aplikasi**: `v1.0.2`  
 **Mata Kuliah**: Implementasi dan Pengujian Perangkat Lunak (IPPL)  
 **Pengembang / Penguji**: Kevin Jonathan Wijaya (NIM: 11241040)  
-**Tanggal Pengujian**: 27 November 2026  
+**Tanggal Pengujian**: 8 Desember 2026  
 **Framework Uji Otomatis**: `Vitest v5.1.2` + `@vitest/coverage-v8` (`npm --prefix backend run test:coverage`)  
 **Lampiran Output Verbatim**: [referensi/TESTING_WHITEBOX_OUTPUT.md](./TESTING_WHITEBOX_OUTPUT.md)
 
@@ -19,7 +19,7 @@ Pengujian **White-Box** dilakukan dengan meninjau langsung struktur logika inter
    $$V(G) = E - N + 2 \quad \text{atau} \quad V(G) = P + 1$$
    *(di mana $E$ = jumlah edge, $N$ = jumlah node, dan $P$ = jumlah predicate/titik percabangan).*
 3. ***Basis Path Testing***: Menyusun *Independent Paths* agar setiap cabang keputusan (`true` / `false`) minimal tereksekusi satu kali (*Branch Coverage*).
-4. ***Automated Unit Testing***: Mengeksekusi seluruh **58 kasus uji** secara otomatis melalui `backend/tests/*.test.ts`.
+4. ***Automated Unit Testing***: Mengeksekusi seluruh **60 kasus uji** secara otomatis melalui `backend/tests/*.test.ts`.
 
 ---
 
@@ -136,10 +136,10 @@ flowchart TD
 
 ---
 
-## 5. Analisis Modul 4: `userController` (`changePassword` & `getQuotaMutations`)
+## 5. Analisis Modul 4: `userController` (`changePassword`, `getQuotaMutations` & `verifyEmailChange`)
 
-**Berkas Sumber**: [`backend/src/controllers/userController.ts` (Baris 360–515)](file:///home/kevin007/proyek/ippl/simpulkata/backend/src/controllers/userController.ts#L360-L515)  
-**Test Suite**: [`backend/tests/userController.test.ts`](file:///home/kevin007/proyek/ippl/simpulkata/backend/tests/userController.test.ts) (7 Test Cases)
+**Berkas Sumber**: [`backend/src/controllers/userController.ts` (Baris 264–530)](file:///home/kevin007/proyek/ippl/simpulkata/backend/src/controllers/userController.ts#L264-L530)  
+**Test Suite**: [`backend/tests/userController.test.ts`](file:///home/kevin007/proyek/ippl/simpulkata/backend/tests/userController.test.ts) (9 Test Cases)
 
 | ID | Fungsi & Cabang Logika | Input Uji | Expected Return | Actual Return | Status |
 |---|---|---|---|---|---|
@@ -150,6 +150,8 @@ flowchart TD
 | `WB-USR-05` | `bcrypt.compare -> false` | Password lama salah | `400 INVALID_PASSWORD` | `400 INVALID_PASSWORD` | **Pass** |
 | `WB-USR-06` | Sukses ubah password + cabut sesi | Kredensial valid | `200 OK` + `deleteByUserId` | `200 OK` + semua sesi dicabut | **Pass** |
 | `WB-USR-07` | `getQuotaMutations` filter tipe | `type: 'CREDIT', page: 1` | `200 OK` + query terfilter | `200 OK` | **Pass** |
+| `WB-USR-08` | `verifyEmailChange` `newEmail !== target_email` | `target_email: 'emaila@...'`, `newEmail: 'emailb@...'` | `400 EMAIL_MISMATCH` (`updateEmail` tidak dipanggil) | `400 EMAIL_MISMATCH` | **Pass** |
+| `WB-USR-09` | `verifyEmailChange` `newEmail === target_email` | `otpCode: '123456'`, `newEmail: 'EmailA@...'` | `200 OK` + `updateEmail` & `markAsUsed` | `200 OK` | **Pass** |
 
 ---
 
@@ -247,12 +249,12 @@ flowchart TD
 
 ## 9. Ringkasan Hasil Eksekusi & V8 Code Coverage (`Vitest`)
 
-Hasil eksekusi perintah `npm --prefix backend run test:coverage` pada **27 November 2026**:
+Hasil eksekusi perintah `npm --prefix backend run test:coverage` pada **8 Desember 2026**:
 
 ```text
  Test Files  7 passed (7)
-      Tests  58 passed (58)
-   Duration  4.97s
+      Tests  60 passed (60)
+   Duration  4.77s
 ```
 
 | Test Suite | Jumlah Test | Lulus | Gagal | Target Modul |
@@ -260,8 +262,8 @@ Hasil eksekusi perintah `npm --prefix backend run test:coverage` pada **27 Novem
 | `tests/authController.test.ts` | 16 | 16 | 0 | `authController.ts` (`login`, `register`, `refreshSession`) |
 | `tests/adminController.test.ts` | 9 | 9 | 0 | `adminController.ts` (`addUserQuota`, `updateUserStatus`, `getUserQuotaMutations`) |
 | `tests/audioController.test.ts` | 7 | 7 | 0 | `audioController.ts` (`processAudio`) |
-| `tests/userController.test.ts` | 7 | 7 | 0 | `userController.ts` (`changePassword`, `getQuotaMutations`) |
+| `tests/userController.test.ts` | 9 | 9 | 0 | `userController.ts` (`changePassword`, `getQuotaMutations`, `verifyEmailChange`) |
 | `tests/aiService.test.ts` | 7 | 7 | 0 | `aiService.ts` (`cleanWhisperTranscript`, `removeRepetitiveLoops`) |
 | `tests/uploadController.test.ts` | 6 | 6 | 0 | `uploadController.ts` (`initUpload`) |
 | `tests/paymentService.test.ts` | 6 | 6 | 0 | `paymentService.ts` (`verifySignature`, `processWebhook`) |
-| **Total** | **58** | **58** | **0** | **100% Lulus** |
+| **Total** | **60** | **60** | **0** | **100% Lulus** |

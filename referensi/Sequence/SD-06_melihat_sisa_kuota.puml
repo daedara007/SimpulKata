@@ -6,36 +6,34 @@ skinparam maxMessageSize 150
 title SD-06: Melihat Sisa Kuota
 
 actor "Pengguna Reguler" as user
-participant ":DashboardUtama" as view
-participant ":QuotaController" as ctrl
+participant ":DashboardNavbar" as view
+participant ":AuthController" as ctrl
 participant ":TabelUsers" as db
 
 '' --- AWAL INTERAKSI: AKTIVASI AKTOR ---
-user -> view : 1. bukaDashboardUtama()
+user -> view : 1. bukaDashboard()
 activate user
 activate view
 
-view -> ctrl : 2. getQuota(userId)
+view -> ctrl : 2. GET /api/auth/me (Authorization: Bearer JWT)
 activate ctrl
 
-ctrl -> db : 3. selectBalance(userId)
+ctrl -> db : 3. findById(userId)
 activate db
-db -->> ctrl : 4. return(quotaBalance)
+db -->> ctrl : 4. return(user: balanceSeconds)
 deactivate db
 
-ctrl -> ctrl : 5. evaluasiStatusThreshold(quotaBalance)
-activate ctrl
+ctrl -->> view : 5. return(200 OK, userProfile & balanceSeconds)
 deactivate ctrl
 
-ctrl -->> view : 6. return(quotaBalance, badgeStatus)
-deactivate ctrl
+view -> view : 6. konversiDetikKeMenit(Math.floor(balanceSeconds / 60))
+activate view
+deactivate view
 
-alt Kuota Masih Cukup (> 10 Menit)
-    view -->> user : 7a. tampilkanKartuKuota(badge='Hijau', sisaMenit)
-else else / Alternative: Kuota Menipis (5 - 10 Menit)
-    view -->> user : 7b. tampilkanKartuKuota(badge='Kuning')\n& tampilkanTombolTopUp()
+alt Kuota Tersedia (> 0 Menit) (Normal Flow)
+    view -->> user : 7a. tampilkanIndikatorKuota('X mnt') pada Navbar Desktop & Mobile
 else else / Alternative: Kuota Habis (0 Menit)
-    view -->> user : 7c. tampilkanPeringatanHabis(badge='Merah')\n& tampilkanPesanTopUp()
+    view -->> user : 7b. tampilkanIndikatorKuota('0 mnt') & tombol pintasan Top Up
 end
 
 deactivate view

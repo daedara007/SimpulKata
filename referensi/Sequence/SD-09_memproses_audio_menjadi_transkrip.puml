@@ -6,67 +6,87 @@ skinparam maxMessageSize 150
 title SD-09: Memproses Audio Menjadi Transkrip
 
 actor "Pengguna Reguler" as user
-participant ":HalamanTranskripsi" as view
-participant ":TranscriptionController" as ctrl
-participant ":API_AI_STT" as stt
+participant ":TranscribeView" as view
+participant ":AudioController" as ctrl
+participant ":AIService_STT" as stt
 participant ":FileSystemServer" as fs
 participant ":TabelUsers" as dbUser
-participant ":TabelAudios" as dbAudio
 participant ":TabelTranscripts" as dbTrans
+participant ":TabelQuotaMutations" as dbMut
 
 '' --- AWAL INTERAKSI: AKTIVASI AKTOR ---
-user -> view : 1. klikMulaiTranskripsi(audioId)
+user -> view : 1. klikProsesTranskripsi()
 activate user
 activate view
 
-view -> ctrl : 2. requestTranscribe(userId, audioId)
+view -> ctrl : 2. processAudioOrCompleteUpload(userId, filePath)
 activate ctrl
 
-ctrl -> dbUser : 3. selectBalance(userId)
-activate dbUser
-dbUser -->> ctrl : 4. return(quotaBalance)
-deactivate dbUser
+ctrl -> stt : 3. getAudioDuration(filePath) [music-metadata/ffmpeg]
+activate stt
+stt -->> ctrl : 4. return(durationSeconds)
+deactivate stt
 
-alt Saldo Kuota Mencukupi (> 0) (Normal Flow)
-    ctrl -> dbAudio : 5. updateStatus(audioId, 'Processing')
-    activate dbAudio
-    dbAudio -->> ctrl : 6. return(updated)
-    deactivate dbAudio
-
-    ctrl -> dbAudio : 7. getFilePath(audioId)
-    activate dbAudio
-    dbAudio -->> ctrl : 8. return(filePath)
-    deactivate dbAudio
-
-    ctrl -> fs : 9. bacaFileAudio(filePath)
-    activate fs
-    fs -->> ctrl : 10. return(audioBuffer)
-    deactivate fs
-
-    ctrl -> stt : 11. requestSpeechToText(audioBuffer, model='whisper')
-    activate stt
-    stt -->> ctrl : 12. return(rawTranscriptText, durationMinutes)
-    deactivate stt
-
-    ctrl -> dbTrans : 13. insertTranscript(audioId, rawTranscriptText, durationMinutes, Status='Completed')
-    activate dbTrans
-    dbTrans -->> ctrl : 14. return(transcriptId)
-    deactivate dbTrans
-
-    ctrl -> dbUser : 15. kurangiSaldoKuota(userId, durationMinutes)
+alt Durasi > 0 Detik (Normal Flow)
+    ctrl -> dbUser : 5. reserveBalanceAtomic(userId, durationSeconds)
     activate dbUser
-    dbUser -->> ctrl : 16. return(updatedBalance)
+    dbUser -->> ctrl : 6. return(balanceBefore, balanceAfter / null)
     deactivate dbUser
 
-    ctrl -->> view : 17. return(transcribeSuccess, rawTranscriptText)
-    view -->> user : 18. tampilkanHasilTranskrip()\n& notifikasiSukses('Transkripsi berhasil diselesaikan')
+    alt Saldo Kuota Mencukupi (Normal Flow)
+        ctrl -> dbMut : 7. insertMutation(DEBIT, durationSeconds, TRANSCRIPTION)
+        activate dbMut
+        dbMut -->> ctrl : 8. return(mutationId)
+        deactivate dbMut
 
-else else / Exceptional: Saldo Kuota Tidak Mencukupi
-    ctrl -->> view : 5b. return(errorKuotaHabis)
-    view -->> user : 6b. tampilkanPesanError('Kuota tidak mencukupi. Silakan top up')
+        ctrl -> dbTrans : 9. insertTranscript(userId, fileName, Status='processing')
+        activate dbTrans
+        dbTrans -->> ctrl : 10. return(transcriptId)
+        deactivate dbTrans
+
+        ctrl -->> view : 11. return(202 Accepted, transcriptId)
+        deactivate ctrl
+
+        par Pemrosesan Latar Belakang (Background Pipeline)
+            ctrl -> stt : 12. transcribeAudio(filePath, model='whisper-large-v3', segmentasi >25MB)
+            activate stt
+            stt -->> ctrl : 13. return(rawText)
+            deactivate stt
+
+            ctrl -> ctrl : 14. cleanWhisperTranscript(rawText)
+            ctrl -> fs : 15. safeUnlink(filePath) [hapus file sementara]
+            activate fs
+            fs -->> ctrl : 16. return(deleted)
+            deactivate fs
+
+            alt Transkripsi Sukses (Ada Ucapan)
+                ctrl -> dbTrans : 17a. updateRawText(transcriptId, rawText)
+            else else / Audio Hening atau Layanan AI Gagal
+                ctrl -> dbUser : 17b. addBalance(userId, durationSeconds)
+                ctrl -> dbMut : 18b. insertMutation(CREDIT, durationSeconds, REFUND)
+                ctrl -> dbTrans : 19b. updateStatus(transcriptId, Status='failed')
+            end
+        end
+
+        loop Polling Status Berkala (/api/transcripts/:id)
+            view -> ctrl : 20. getTranscriptStatus(transcriptId)
+            ctrl -->> view : 21. return(status, raw_text, summary_text)
+        end
+
+        view -->> user : 22. tampilkanHasilTranskrip() & clearFile()
+
+    else else / Exceptional: Durasi > Saldo Kuota
+        ctrl -> fs : 7b. safeUnlink(filePath)
+        ctrl -->> view : 8b. return(402 INSUFFICIENT_QUOTA)
+        view -->> user : 9b. tampilkanPesanError('Durasi audio melebihi sisa saldo kuota')
+    end
+
+else else / Exceptional: Durasi <= 0 Detik / Berkas Rusak
+    ctrl -> fs : 5b. safeUnlink(filePath)
+    ctrl -->> view : 6b. return(400 INVALID_AUDIO_FILE)
+    view -->> user : 7b. tampilkanPesanError('File audio tidak valid atau rusak')
 end
 
-deactivate ctrl
 deactivate view
 '' --- AKHIR INTERAKSI: DEAKTIVASI AKTOR ---
 deactivate user

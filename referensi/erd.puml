@@ -38,6 +38,7 @@ entity "otp_requests" {
   * user_id : UUID <<FK>>
   * otp_code : VARCHAR(6)
   * context : VARCHAR(50) 
+  target_email : VARCHAR(255)
   * expires_at : TIMESTAMP
   * is_used : BOOLEAN
   * created_at : TIMESTAMP

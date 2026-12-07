@@ -1,0 +1,60 @@
+@startuml
+skinparam style strictuml
+skinparam SequenceMessageAlign center
+skinparam maxMessageSize 150
+
+title SD-20: Menambahkan Kuota Manual Pengguna
+
+actor "Administrator" as admin
+participant ":AdminUserDetailModal" as modal
+participant ":AdminController" as ctrl
+participant ":TabelUsers" as dbUser
+participant ":TabelQuotaMutations" as dbMut
+participant ":TabelSystemLogs" as dbLog
+
+'' --- AWAL INTERAKSI: AKTIVASI AKTOR ---
+admin -> modal : 1. bukaTabTambahKuota(minutes, note)
+activate admin
+activate modal
+
+modal -> ctrl : 2. POST /api/admin/users/:userId/quota
+activate ctrl
+
+ctrl -> ctrl : 3. checkAdminRole() & validasiUUID(userId)
+ctrl -> ctrl : 4. validasiBVA(minutes >= 1 && minutes <= 10000)
+
+alt Role Admin, UUID & Menit Valid (Normal Flow)
+    ctrl -> dbUser : 5. findById(userId)
+    activate dbUser
+    dbUser -->> ctrl : 6. return(targetUser)
+    deactivate dbUser
+
+    alt Target User Ditemukan & Status !== 'PENDING'
+        ctrl -> dbUser : 7. addBalance(userId, minutes * 60)
+        activate dbUser
+        dbUser -->> ctrl : 8. return(balanceBefore, balanceAfter)
+        deactivate dbUser
+
+        ctrl -> dbMut : 9. insertMutation(CREDIT, minutes * 60, MANUAL_ADJUSTMENT)
+        activate dbMut
+        dbMut -->> ctrl : 10. return(mutationSaved)
+        deactivate dbMut
+
+        ctrl -> dbLog : 11. info('PAYMENT', 'Admin menambahkan kuota manual')
+        ctrl -->> modal : 12. return(200 OK, newBalance, maskedMutations)
+        modal -->> admin : 13. tampilkanAlertSukses() & perbaruiDaftarPengguna()
+    else else / Target PENDING atau Tidak Ditemukan
+        ctrl -->> modal : 7b. return(400 USER_PENDING_VERIFICATION / 404 USER_NOT_FOUND)
+        modal -->> admin : 8b. tampilkanPesanError()
+    end
+
+else else / Exceptional: Input di Luar Batas 1..10.000 atau Non-Admin
+    ctrl -->> modal : 5b. return(400 INVALID_QUOTA_AMOUNT / 403 FORBIDDEN)
+    modal -->> admin : 6b. tampilkanPesanValidasi()
+end
+
+deactivate ctrl
+deactivate modal
+'' --- AKHIR INTERAKSI: DEAKTIVASI AKTOR ---
+deactivate admin
+@enduml

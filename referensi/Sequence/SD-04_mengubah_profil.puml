@@ -6,71 +6,93 @@ skinparam maxMessageSize 150
 title SD-04: Mengubah Profil
 
 actor "Pengguna Reguler" as user
-participant ":HalamanProfil" as view
+participant ":ProfileModal" as view
 participant ":UserController" as ctrl
-participant ":LayananEmail" as mail
+participant ":EmailService_Resend" as mail
 participant ":TabelUsers" as db
-participant ":TabelOTP" as dbOtp
+participant ":TabelOTPRequests" as dbOtp
 
 '' --- AWAL INTERAKSI: AKTIVASI AKTOR ---
-user -> view : 1. bukaMenuProfil()
+user -> view : 1. bukaModalProfil()
 activate user
 activate view
 
-view -> ctrl : 2. getProfileData(userId)
+view -> ctrl : 2. GET /api/users/profile
 activate ctrl
-ctrl -> db : 3. selectUserById(userId)
+ctrl -> db : 3. findById(userId)
 activate db
-db -->> ctrl : 4. return(userProfile)
+db -->> ctrl : 4. return(userProfile: name, email, avatar_url)
 deactivate db
 ctrl -->> view : 5. return(userProfile)
-view -->> user : 6. tampilkanDataProfil(Nama, Email)
+deactivate ctrl
+view -->> user : 6. tampilkanFormProfil(Nama, Avatar, Email)
 
-user -> view : 7. editDataProfil(Nama_Baru, Email_Baru, Password_Saat_Ini)
+user -> view : 7. editProfil(Nama_Baru, Avatar_Baru, Email_Baru, Password_Saat_Ini)
 user -> view : 8. klikSimpanPerubahan()
 
-view -> ctrl : 9. updateProfile(userId, Nama_Baru, Email_Baru, Password_Saat_Ini)
+view -> ctrl : 9. PUT /api/users/profile(Nama_Baru, Avatar_Baru, Email_Baru, Password_Saat_Ini)
+activate ctrl
 
-ctrl -> db : 10. getPasswordHash(userId)
+ctrl -> db : 10. findByIdWithPassword(userId)
 activate db
 db -->> ctrl : 11. return(currentHash)
 deactivate db
 
-ctrl -> ctrl : 12. verifikasiPassword(Password_Saat_Ini, currentHash)
+ctrl -> ctrl : 12. bcrypt.compare(Password_Saat_Ini, currentHash)
 activate ctrl
 deactivate ctrl
 
 alt Password Saat Ini Benar (Normal Flow)
-    opt Jika Email Berubah
-        ctrl -> ctrl : 13. generateEmailOTP()
-        activate ctrl
-        deactivate ctrl
+    ctrl -> db : 13. updateProfile(userId, Nama_Baru, Avatar_Baru)
+    activate db
+    db -->> ctrl : 14. return(updatedUser)
+    deactivate db
 
-        ctrl -> dbOtp : 14. simpanEmailOTP(userId, Email_Baru, otpCode)
+    opt Jika Email Baru Berbeda dengan Email Lama
+        ctrl -> dbOtp : 15. createOtp(userId, context='email_change', targetEmail=Email_Baru, otpCode)
         activate dbOtp
-        dbOtp -->> ctrl : 15. return(otpSaved)
+        dbOtp -->> ctrl : 16. return(otpSaved)
         deactivate dbOtp
 
-        ctrl -> mail : 16. kirimEmailVerifikasi(Email_Baru, otpCode)
+        ctrl -> mail : 17. kirimEmailVerifikasi(Email_Baru, otpCode)
         activate mail
-        mail -->> ctrl : 17. return(emailSent)
+        mail -->> ctrl : 18. return(emailSent)
         deactivate mail
     end
 
-    ctrl -> db : 18. updateProfileData(userId, Nama_Baru)
-    activate db
-    db -->> ctrl : 19. return(updateSuccess)
-    deactivate db
+    ctrl -->> view : 19. return(200 OK, updatedUser, requiresEmailOtp)
+    deactivate ctrl
+    view -->> user : 20. perbaruiNavbar & tampilkanNotifSukses()
 
-    ctrl -->> view : 20. return(successStatus)
-    view -->> user : 21. tampilkanNotifikasiSukses('Profil berhasil diperbarui')
+    opt Jika Perlu Verifikasi OTP Email Baru
+        user -> view : 21. inputKodeOTP(otpCode) & klikVerifikasi()
+        view -> ctrl : 22. POST /api/users/verify-email-change(Email_Baru, otpCode)
+        activate ctrl
+        ctrl -> dbOtp : 23. findLatestValid(userId, otpCode, 'email_change')
+        activate dbOtp
+        dbOtp -->> ctrl : 24. return(otpRecord + target_email)
+        deactivate dbOtp
+
+        alt OTP Valid & target_email == Email_Baru (Normal Flow)
+            ctrl -> db : 25. updateEmail(userId, Email_Baru)
+            activate db
+            db -->> ctrl : 26. return(updatedUser)
+            deactivate db
+            ctrl -> dbOtp : 27. markAsUsed(otpId)
+            ctrl -->> view : 28. return(200 OK, updatedUser)
+            view -->> user : 29. tampilkanNotif('Email berhasil diperbarui')
+        else else / Exceptional: OTP Salah atau target_email != Email_Baru
+            ctrl -->> view : 25b. return(400 INVALID_OTP / EMAIL_MISMATCH)
+            view -->> user : 26b. tampilkanPesanError('OTP tidak valid / email tidak cocok')
+        end
+        deactivate ctrl
+    end
 
 else else / Exceptional: Password Saat Ini Salah
-    ctrl -->> view : 13b. return(errorPasswordSalah)
+    ctrl -->> view : 13b. return(400 INVALID_PASSWORD)
     view -->> user : 14b. tampilkanPesanError('Password saat ini salah')
 end
 
-deactivate ctrl
 deactivate view
 '' --- AKHIR INTERAKSI: DEAKTIVASI AKTOR ---
 deactivate user

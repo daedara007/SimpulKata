@@ -6,36 +6,45 @@ skinparam maxMessageSize 150
 title SD-17: Melihat Transaksi Global
 
 actor "Administrator" as admin
-participant ":HalamanTransaksiGlobal" as view
+participant ":AdminTransactionsView" as view
 participant ":AdminController" as ctrl
-participant ":TabelTransactions" as dbTrans
+participant ":TabelOrders" as dbOrder
 
 '' --- AWAL INTERAKSI: AKTIVASI AKTOR ---
-admin -> view : 1. bukaMenuTransaksiGlobal(filterStatus, rentangTanggal, page)
+admin -> view : 1. bukaMenuTransaksiGlobal(filterStatus, startDate, endDate, search, page)
 activate admin
 activate view
 
-view -> ctrl : 2. getGlobalTransactions(adminToken, filterStatus, rentangTanggal, page, limit=50)
+view -> ctrl : 2. GET /api/admin/transactions
 activate ctrl
 
-ctrl -> ctrl : 3. verifikasiRoleAdmin(adminToken)
+ctrl -> ctrl : 3. checkAdminRole(role === 'admin')
 activate ctrl
 deactivate ctrl
 
-ctrl -> dbTrans : 4. selectGlobalTransactions(filterStatus, rentangTanggal, offset, limit)
-activate dbTrans
-dbTrans -->> ctrl : 5. return(transactionList, totalTransactions)
-deactivate dbTrans
+ctrl -> dbOrder : 4. findAllOrders(filterStatus, startDate, endDate, search, limit, offset)
+activate dbOrder
+dbOrder -->> ctrl : 5. return(ordersList, totalRecords)
+deactivate dbOrder
 
-ctrl -> dbTrans : 6. hitungTotalPendapatan(rentangTanggal)
-activate dbTrans
-dbTrans -->> ctrl : 7. return(totalRevenue)
-deactivate dbTrans
+ctrl -> dbOrder : 6. getRevenueStats()
+activate dbOrder
+dbOrder -->> ctrl : 7. return(totalRevenue, completedCount, pendingCount, failedCount)
+deactivate dbOrder
 
-ctrl -->> view : 8. return(transactionList, totalRevenue, totalTransactions)
+ctrl -->> view : 8. return(200 OK, ordersList, revenueStats, pagination)
 deactivate ctrl
 
-view -->> admin : 9. renderDashboardTransaksi(totalRevenueWidget, tabelTransaksiGlobal)
+view -->> admin : 9. render4WidgetMetrikPendapatan & tabelTransaksiGlobal
+
+opt Administrator Memilih 'Ekspor CSV'
+    admin -> view : 10. klikEksporCSV()
+    view -> ctrl : 11. GET /api/admin/transactions/export
+    activate ctrl
+    ctrl -->> view : 12. return(csvFileStream)
+    deactivate ctrl
+    view -->> admin : 13. unduhBerkas('simpulkata-transactions-*.csv')
+end
 
 deactivate view
 '' --- AKHIR INTERAKSI: DEAKTIVASI AKTOR ---

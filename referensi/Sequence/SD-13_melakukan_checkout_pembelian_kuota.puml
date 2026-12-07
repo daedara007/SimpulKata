@@ -6,46 +6,42 @@ skinparam maxMessageSize 150
 title SD-13: Melakukan Checkout Pembelian Kuota
 
 actor "Pengguna Reguler" as user
-participant ":HalamanTopUpKuota" as view
+participant ":TopUpModal" as view
 participant ":PaymentController" as ctrl
-participant ":PaymentGateway" as pg
+participant ":MidtransSnapAPI" as pg
 participant ":TabelOrders" as dbOrder
 
 '' --- AWAL INTERAKSI: AKTIVASI AKTOR ---
-user -> view : 1. klikMenuTopUpKuota()
+user -> view : 1. klikTombolTopUp()
 activate user
 activate view
-view -->> user : 2. tampilkanPilihanPaketKuota()
 
-user -> view : 3. pilihPaketKuota(packageId)
-user -> view : 4. klikBeli()
-
-view -> ctrl : 5. createCheckout(userId, packageId)
+view -> ctrl : 2. GET /api/orders/packages
 activate ctrl
-
-ctrl -> ctrl : 6. tentukanHargaDanMenit(packageId)
-activate ctrl
+ctrl -->> view : 3. return(Starter 200m Rp50rb, Edukasi Pro 450m Rp100rb, Enterprise 1200m Rp250rb)
 deactivate ctrl
+view -->> user : 4. tampilkanPilihanPaketKuota()
 
-ctrl -> dbOrder : 7. insertOrder(userId, packageId, nominal, Status='pending')
-activate dbOrder
-dbOrder -->> ctrl : 8. return(orderId)
-deactivate dbOrder
+user -> view : 5. pilihPaket(packageId) & klikBeli()
 
-ctrl -> pg : 9. createTransaction(orderId, nominal, customerDetails)
+view -> ctrl : 6. POST /api/orders/checkout(packageId)
+activate ctrl
+
+ctrl -> ctrl : 7. validasiPaketResmi(packageId) & buatOrderNumber('ORD-...')
+ctrl -> pg : 8. createSnapTransaction(orderNumber, grossAmount, customerDetails)
 activate pg
-pg -->> ctrl : 10. return(checkoutUrl, transactionToken)
+pg -->> ctrl : 9. return(snapToken, redirect_url)
 deactivate pg
 
-ctrl -> dbOrder : 11. updateOrderGatewayToken(orderId, transactionToken)
+ctrl -> dbOrder : 10. insertOrder(userId, orderNumber, packageId, amount, snapToken, status='pending')
 activate dbOrder
-dbOrder -->> ctrl : 12. return(updated)
+dbOrder -->> ctrl : 11. return(orderSaved)
 deactivate dbOrder
 
-ctrl -->> view : 13. return(checkoutUrl)
+ctrl -->> view : 12. return(201 Created, orderNumber, snapToken, payment_url)
 deactivate ctrl
 
-view -->> user : 14. alihkanKeHalamanGateway(checkoutUrl)
+view -->> user : 13. alihkanKeHalamanMidtransSnap(payment_url)\n[atau Simulator Pembayaran di Mode Sandbox]
 
 deactivate view
 '' --- AKHIR INTERAKSI: DEAKTIVASI AKTOR ---

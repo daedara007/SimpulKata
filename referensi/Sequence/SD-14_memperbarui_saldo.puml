@@ -3,55 +3,74 @@ skinparam style strictuml
 skinparam SequenceMessageAlign center
 skinparam maxMessageSize 150
 
-title SD-14: Memperbarui Saldo (Webhook Pembayaran)
+title SD-14: Memperbarui Saldo
 
-actor "Payment Gateway" as pg
-participant ":WebhookPaymentController" as ctrl
+actor "Midtrans Gateway" as pg
+participant ":PaymentController" as ctrl
+participant ":PaymentService" as svc
 participant ":TabelOrders" as dbOrder
 participant ":TabelUsers" as dbUser
-participant ":TabelTransactions" as dbTrans
+participant ":TabelQuotaMutations" as dbMut
+participant ":TabelSystemLogs" as dbLog
 
 '' --- AWAL INTERAKSI: AKTIVASI AKTOR ---
-pg -> ctrl : 1. kirimNotifikasiWebhook(payload, signature)
+pg -> ctrl : 1. kirimNotifikasiWebhook(payload, signature_key)
 activate pg
 activate ctrl
 
-ctrl -> ctrl : 2. validasiDigitalSignature(payload, signature)
-activate ctrl
-deactivate ctrl
+ctrl -> svc : 2. processWebhook(payload)
+activate svc
+
+svc -> dbOrder : 3. findByOrderNumber(payload.order_id)
+activate dbOrder
+dbOrder -->> svc : 4. return(orderData)
+deactivate dbOrder
+
+svc -> svc : 5. verifySignatureSHA512(order_id, status_code, gross_amount, serverKey)
+activate svc
+deactivate svc
 
 alt Digital Signature Valid (Normal Flow)
-    ctrl -> dbOrder : 3. getOrderByOrderId(payload.orderId)
-    activate dbOrder
-    dbOrder -->> ctrl : 4. return(orderData)
-    deactivate dbOrder
-
     alt Order Masih Berstatus 'pending' (Normal Flow)
-        ctrl -> dbOrder : 5. updateStatusOrder(payload.orderId, Status='completed')
-        activate dbOrder
-        dbOrder -->> ctrl : 6. return(orderUpdated)
-        deactivate dbOrder
+        alt Transaksi Settlement / Capture Accept
+            svc -> dbOrder : 6a. markCompleted(order_id, payment_type, webhook_processed=true)
+            activate dbOrder
+            dbOrder -->> svc : 7a. return(orderUpdated)
+            deactivate dbOrder
 
-        ctrl -> dbUser : 7. tambahSaldoKuota(orderData.userId, orderData.jumlahMenit)
-        activate dbUser
-        dbUser -->> ctrl : 8. return(saldoUpdated)
-        deactivate dbUser
+            svc -> dbUser : 8a. addBalance(userId, package_minutes * 60)
+            activate dbUser
+            dbUser -->> svc : 9a. return(balanceBefore, balanceAfter)
+            deactivate dbUser
 
-        ctrl -> dbTrans : 9. insertTransaksi(orderData.userId, payload.orderId, payload.grossAmount, Status='success')
-        activate dbTrans
-        dbTrans -->> ctrl : 10. return(transaksiSaved)
-        deactivate dbTrans
+            svc -> dbMut : 10a. insertMutation(CREDIT, amountSeconds, TOPUP, order_id)
+            activate dbMut
+            dbMut -->> svc : 11a. return(mutationSaved)
+            deactivate dbMut
 
-        ctrl -->> pg : 11. return HTTP 200 OK ('Webhook berhasil diproses')
+            svc -> dbLog : 12a. info('PAYMENT', 'Saldo ditambahkan via webhook')
+            svc -->> ctrl : 13a. return(success=true)
+            ctrl -->> pg : 14a. return HTTP 200 OK
 
-    else else / Alternative: Order Sudah Selesai (Duplicate Webhook)
-        ctrl -->> pg : 5b. return HTTP 200 OK ('Order sudah berstatus selesai, abaikan duplikat')
+        else else / Transaksi Expire / Cancel / Deny
+            svc -> dbOrder : 6b. markFailed(order_id, 'failed')
+            svc -->> ctrl : 7b. return(status='failed')
+            ctrl -->> pg : 8b. return HTTP 200 OK
+        end
+
+    else else / Alternative: Order Sudah Selesai (Idempotent Skip)
+        svc -> dbLog : 6c. info('PAYMENT', 'Webhook duplikat diabaikan')
+        svc -->> ctrl : 7c. return(duplicate=true)
+        ctrl -->> pg : 8c. return HTTP 200 OK ('Idempotent: duplikasi diabaikan')
     end
 
 else else / Exceptional: Digital Signature Tidak Valid
-    ctrl -->> pg : 3b. return HTTP 400 Bad Request ('Signature tidak valid')
+    svc -> dbLog : 6d. warn('PAYMENT', 'Percobaan webhook palsu ditolak')
+    svc -->> ctrl : 7d. throw Error(401)
+    ctrl -->> pg : 8d. return HTTP 401 Unauthorized ('Digital Signature tidak valid')
 end
 
+deactivate svc
 deactivate ctrl
 '' --- AKHIR INTERAKSI: DEAKTIVASI AKTOR ---
 deactivate pg

@@ -6,56 +6,66 @@ skinparam maxMessageSize 150
 title SD-07: Mengunggah Berkas Audio
 
 actor "Pengguna Reguler" as user
-participant ":HalamanUnggahAudio" as view
-participant ":AudioController" as ctrl
+participant ":AudioUploadCard" as view
+participant ":UploadController" as ctrl
 participant ":FileSystemServer" as fs
 participant ":TabelUsers" as dbUser
-participant ":TabelAudios" as dbAudio
 
 '' --- AWAL INTERAKSI: AKTIVASI AKTOR ---
 user -> view : 1. klikMenuUnggahAudio()
 activate user
 activate view
-view -->> user : 2. tampilkanFormUpload()
+view -->> user : 2. tampilkanAreaDragDrop()
 
 user -> view : 3. pilihFileAudio(berkasAudio)
 
-view -> view : 4. validasiKlien(formatFile, ukuranFile)
+view -> view : 4. validasiKlien(format, ukuran > 0 && <= 200MB)
 activate view
 deactivate view
 
-alt Format (.mp3/.wav) dan Ukuran (<= 50MB) Valid (Normal Flow)
-    user -> view : 5. klikMulaiUnggah()
-    view -> ctrl : 6. uploadAudio(userId, berkasAudio)
+alt Format (.mp3/.wav/.m4a/.webm/.ogg) dan Ukuran Valid (Normal Flow)
+    user -> view : 5. klikProsesTranskripsi()
+    view -> ctrl : 6. initUpload(userId, fileName, fileSize, totalChunks)
     activate ctrl
 
     ctrl -> dbUser : 7. selectBalance(userId)
     activate dbUser
-    dbUser -->> ctrl : 8. return(quotaBalance)
+    dbUser -->> ctrl : 8. return(balanceSeconds)
     deactivate dbUser
 
-    alt Saldo Kuota Cukup (> 0 Menit) (Normal Flow)
-        ctrl -> fs : 9. simpanBerkasKeFolder('storage/uploads/', berkasAudio)
+    alt Saldo Kuota Tersedia (> 0 Detik) (Normal Flow)
+        ctrl -->> view : 9. return(uploadId)
+        deactivate ctrl
+
+        loop Setiap Kepingan 5MB (dengan Retry max 3x)
+            view -> ctrl : 10. uploadChunk(uploadId, chunkIndex, chunkBuffer)
+            activate ctrl
+            ctrl -> fs : 11. simpanChunkSementara(uploadId, chunkIndex)
+            activate fs
+            fs -->> ctrl : 12. return(ok)
+            deactivate fs
+            ctrl -->> view : 13. return(chunkSaved)
+            deactivate ctrl
+            view -->> user : 14. perbaruiProgressBar(percent%)
+        end
+
+        view -> ctrl : 15. completeUpload(uploadId)
+        activate ctrl
+        ctrl -> fs : 16. gabungkanChunks('storage/uploads/')
         activate fs
-        fs -->> ctrl : 10. return(filePath)
+        fs -->> ctrl : 17. return(filePath)
         deactivate fs
-
-        ctrl -> dbAudio : 11. insertAudioMetadata(userId, namaFile, filePath, ukuran, Status='Ready')
-        activate dbAudio
-        dbAudio -->> ctrl : 12. return(audioId)
-        deactivate dbAudio
-
-        ctrl -->> view : 13. return(uploadSuccess, audioId)
-        view -->> user : 14. tampilkanProgressBar(100%)\n& notifikasiSukses('File berhasil diunggah')
+        ctrl -->> view : 18. return(202 Accepted, transcriptId)
+        deactivate ctrl
+        view -->> user : 19. tampilkanStatus('File berhasil diunggah, memproses AI...')
 
     else else / Exceptional: Saldo Kuota Habis (<= 0)
-        ctrl -->> view : 9b. return(errorKuotaTidakCukup)
+        ctrl -->> view : 9b. return(402 INSUFFICIENT_QUOTA)
         view -->> user : 10b. tampilkanPesanError('Kuota tidak mencukupi. Silakan top up')
     end
-    deactivate ctrl
 
-else else / Exceptional: Format Tidak Sesuai atau Ukuran > 50MB
-    view -->> user : 5b. tampilkanPesanError('Format harus .mp3/.wav dan ukuran maksimal 50MB')
+else else / Exceptional: Format Tidak Sesuai, 0 Bytes, atau Ukuran > 200MB
+    view -->> user : 5b. tampilkanPesanError('Format tidak didukung / Ukuran melebihi 200MB')
 end
 
 deactivate view

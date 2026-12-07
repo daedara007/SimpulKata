@@ -1,0 +1,61 @@
+@startuml
+skinparam style strictuml
+skinparam SequenceMessageAlign center
+skinparam maxMessageSize 150
+
+title SD-21: Menangguhkan atau Mengaktifkan Kembali Akun Pengguna
+
+actor "Administrator" as admin
+participant ":AdminUserDetailModal" as modal
+participant ":AdminController" as ctrl
+participant ":TabelUsers" as dbUser
+participant ":TabelUserSessions" as dbSess
+participant ":TabelSystemLogs" as dbLog
+
+'' --- AWAL INTERAKSI: AKTIVASI AKTOR ---
+admin -> modal : 1. klikTangguhkanAtauAktifkanAkun() & konfirmasi()
+activate admin
+activate modal
+
+modal -> ctrl : 2. PATCH /api/admin/users/:userId/status { status: 'SUSPENDED' | 'ACTIVE' }
+activate ctrl
+
+ctrl -> ctrl : 3. checkAdminRole() & validasiUUID(userId) & validasiStatus()
+ctrl -> dbUser : 4. findById(userId)
+activate dbUser
+dbUser -->> ctrl : 5. return(targetUser)
+deactivate dbUser
+
+alt Target Ditemukan & Bukan Sesama Admin / Diri Sendiri
+    alt Status Target !== 'PENDING'
+        ctrl -> dbUser : 6. updateStatus(userId, nextStatus)
+        activate dbUser
+        dbUser -->> ctrl : 7. return(updatedUser)
+        deactivate dbUser
+
+        opt nextStatus === 'SUSPENDED'
+            ctrl -> dbSess : 8. deleteByUserId(userId) [Cabut semua refresh token aktif]
+            activate dbSess
+            dbSess -->> ctrl : 9. return(revoked)
+            deactivate dbSess
+        end
+
+        ctrl -> dbLog : 10. info('AUTH', 'Status akun diubah oleh Admin')
+        ctrl -->> modal : 11. return(200 OK, updatedUser)
+        modal -->> admin : 12. perbaruiBadgeStatus('SUSPENDED' / 'ACTIVE')
+
+    else else / Target Masih PENDING
+        ctrl -->> modal : 6b. return(400 USER_PENDING_VERIFICATION)
+        modal -->> admin : 7b. tampilkanPesanError()
+    end
+
+else else / Exceptional: Target Sesama Admin atau Tidak Ditemukan
+    ctrl -->> modal : 6c. return(403 CANNOT_MODIFY_ADMIN_STATUS / 404 USER_NOT_FOUND)
+    modal -->> admin : 7c. tampilkanPesanPenolakan()
+end
+
+deactivate ctrl
+deactivate modal
+'' --- AKHIR INTERAKSI: DEAKTIVASI AKTOR ---
+deactivate admin
+@enduml

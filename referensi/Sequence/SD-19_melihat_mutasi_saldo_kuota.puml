@@ -1,0 +1,38 @@
+@startuml
+skinparam style strictuml
+skinparam SequenceMessageAlign center
+skinparam maxMessageSize 150
+
+title SD-19: Melihat Buku Besar Mutasi Saldo Kuota
+
+actor "Pengguna Reguler" as user
+participant ":UserTransactionsView" as view
+participant ":UserController" as ctrl
+participant ":TabelQuotaMutations" as dbMut
+
+'' --- AWAL INTERAKSI: AKTIVASI AKTOR ---
+user -> view : 1. klikTabMutasiSaldoKuota(filterTipe)
+activate user
+activate view
+
+view -> ctrl : 2. GET /api/users/quota-mutations?type=ALL|CREDIT|DEBIT&page=1
+activate ctrl
+
+ctrl -> dbMut : 3. findByUserId(userId, type, limit, offset)
+activate dbMut
+dbMut -->> ctrl : 4. return(mutationsList, totalRecords)
+deactivate dbMut
+
+ctrl -->> view : 5. return(200 OK, mutationsList, pagination)
+deactivate ctrl
+
+alt Terdapat Data Mutasi (Normal Flow)
+    view -->> user : 6a. renderTabelMutasi(jenis CREDIT(+)/DEBIT(-), durasi, saldoAkhir, keterangan)
+else else / Alternative: Belum Ada Mutasi Sesuai Filter
+    view -->> user : 6b. tampilkanEmptyState('Belum ada riwayat mutasi kuota')
+end
+
+deactivate view
+'' --- AKHIR INTERAKSI: DEAKTIVASI AKTOR ---
+deactivate user
+@enduml

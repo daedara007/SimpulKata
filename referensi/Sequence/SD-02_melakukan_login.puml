@@ -9,6 +9,8 @@ actor "Pengguna / Admin" as user
 participant ":HalamanLogin" as view
 participant ":AuthController" as ctrl
 participant ":TabelUsers" as db
+participant ":TabelUserSessions" as dbSess
+participant ":TabelSystemLogs" as dbLog
 
 '' --- AWAL INTERAKSI: AKTIVASI AKTOR ---
 user -> view : 1. bukaHalamanLogin()
@@ -19,46 +21,49 @@ view -->> user : 2. tampilkanFormLogin()
 user -> view : 3. inputKredensial(Email, Kata_Sandi)
 user -> view : 4. klikMasuk()
 
-view -> ctrl : 5. login(Email, Kata_Sandi)
+view -> ctrl : 5. POST /api/auth/login(Email, Kata_Sandi)
 activate ctrl
 
-ctrl -> db : 6. getUserByEmail(Email)
-activate db
-db -->> ctrl : 7. return(userData)
-deactivate db
+ctrl -> ctrl : 6. validasiTipeString(Email, Kata_Sandi)
+activate ctrl
+deactivate ctrl
 
-alt Email Terdaftar & Akun Tidak Terkunci (Normal Flow)
-    ctrl -> ctrl : 8. verifikasiHashPassword(Kata_Sandi, userData.Password_Hash)
-    activate ctrl
-    deactivate ctrl
+alt Tipe Input Valid (String) (Normal Flow)
+    ctrl -> db : 7. findByEmail(normalizedEmail)
+    activate db
+    db -->> ctrl : 8. return(userData / null)
+    deactivate db
 
-    alt Password Benar dan Cocok
-        ctrl -> ctrl : 9. generateSessionToken(userData.id, userData.role)
-        activate ctrl
-        deactivate ctrl
+    alt User Ditemukan & bcrypt.compare() Cocok
+        alt userData.status === 'ACTIVE' (Normal Flow)
+            ctrl -> ctrl : 9. signAccessToken(15m) & generateRefreshToken(7d)
+            activate ctrl
+            deactivate ctrl
 
-        ctrl -> db : 10. resetFailedAttemptsAndUpdateLogin(userData.id)
-        activate db
-        db -->> ctrl : 11. return(updateSuccess)
-        deactivate db
+            ctrl -> dbSess : 10. createSession(userId, refreshToken, expiresAt)
+            activate dbSess
+            dbSess -->> ctrl : 11. return(sessionSaved)
+            deactivate dbSess
 
-        ctrl -->> view : 12. return(loginSuccess, sessionToken, userData.role)
-        view -> view : 13. simpanSessionToken(sessionToken)
-        view -->> user : 14. tampilkanDashboardSesuaiRole(userData.role)
+            ctrl -> dbLog : 12. info('AUTH', 'Login berhasil')
+            ctrl -->> view : 13. return(200 OK, accessToken, refreshToken, user)
+            view -> view : 14. simpanTokenKeLocalStorage()
+            view -->> user : 15. arahkanKeDashboardSesuaiRole(user.role)
 
-    else else / Exceptional: Password Salah
-        ctrl -> db : 9b. incrementFailedAttempts(userData.id)
-        activate db
-        db -->> ctrl : 10b. return(updatedAttempts)
-        deactivate db
+        else else / Exceptional: Status PENDING atau SUSPENDED
+            ctrl -->> view : 9b. return(403 ACCOUNT_NOT_VERIFIED / ACCOUNT_SUSPENDED)
+            view -->> user : 10b. tampilkanPesanPenolakanStatus()
+        end
 
-        ctrl -->> view : 11b. return(errorKredensialSalah)
-        view -->> user : 12b. tampilkanPesanError('Email atau kata sandi salah')
+    else else / Exceptional: Email Tidak Ditemukan atau Password Salah
+        ctrl -> dbLog : 9c. warn('AUTH', 'Percobaan login gagal')
+        ctrl -->> view : 10c. return(401 INVALID_CREDENTIALS)
+        view -->> user : 11c. tampilkanPesanError('Email atau kata sandi salah.')
     end
 
-else else / Exceptional: Email Tidak Ditemukan atau Akun Terkunci (5x Salah)
-    ctrl -->> view : 8b. return(errorAkunTerkunciAtauTidakAda)
-    view -->> user : 9c. tampilkanPesanError('Akun terkunci / email tidak terdaftar')
+else else / Exceptional: Payload Non-String / Kosong
+    ctrl -->> view : 7b. return(400 VALIDATION_ERROR)
+    view -->> user : 8b. tampilkanPesanError('Format input tidak valid')
 end
 
 deactivate ctrl

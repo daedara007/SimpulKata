@@ -6,45 +6,53 @@ skinparam maxMessageSize 150
 title SD-16: Melihat Daftar Pengguna
 
 actor "Administrator" as admin
-participant ":HalamanDaftarPengguna" as view
+participant ":AdminUsersView" as view
+participant ":AdminUserDetailModal" as modal
 participant ":AdminController" as ctrl
 participant ":TabelUsers" as dbUser
+participant ":TabelQuotaMutations" as dbMut
 
 '' --- AWAL INTERAKSI: AKTIVASI AKTOR ---
 admin -> view : 1. bukaMenuDaftarPengguna(filterStatus, kataKunci, page)
 activate admin
 activate view
 
-view -> ctrl : 2. getUsersList(adminToken, filterStatus, kataKunci, page, limit=50)
+view -> ctrl : 2. GET /api/admin/users
 activate ctrl
-
-ctrl -> ctrl : 3. verifikasiHakAksesAdmin(adminToken)
-activate ctrl
-deactivate ctrl
-
+ctrl -> ctrl : 3. verifikasiHakAksesAdmin(role === 'admin')
 ctrl -> dbUser : 4. selectUsers(filterStatus, kataKunci, offset, limit)
 activate dbUser
 dbUser -->> ctrl : 5. return(userList, totalUsers)
 deactivate dbUser
-
 ctrl -->> view : 6. return(userList, totalUsers)
 deactivate ctrl
 
 view -->> admin : 7. renderTabelPengguna(id, nama, email, saldoKuota, status)
 
-opt Administrator Memilih 'Export Daftar Pengguna'
-    admin -> view : 8. klikExportUserList()
-    view -> ctrl : 9. exportUsersCsv(adminToken)
+opt Administrator Memilih 'Detail' pada Pengguna
+    admin -> view : 8. klikTombolDetail(userId)
+    view -> modal : 9. bukaModalTeleport(user)
+    activate modal
+    modal -> ctrl : 10. GET /api/admin/users/:userId/quota-mutations
     activate ctrl
+    ctrl -> dbMut : 11. findByUserId(userId)
+    activate dbMut
+    dbMut -->> ctrl : 12. return(mutations)
+    deactivate dbMut
+    ctrl -> ctrl : 13. samarkanNamaBerkasTranskrip(mutations)
+    ctrl -->> modal : 14. return(maskedMutations)
+    deactivate ctrl
+    modal -->> admin : 15. tampilkanProfilDanMutasiTersamar()\n(Opsi lanjut ke UC-20 / UC-21)
+    deactivate modal
+end
 
-    ctrl -> ctrl : 10. susunDataCSV(userList)
+opt Administrator Memilih 'Ekspor CSV'
+    admin -> view : 16. klikEksporCSV()
+    view -> ctrl : 17. GET /api/admin/users/export
     activate ctrl
+    ctrl -->> view : 18. return(csvFileStream)
     deactivate ctrl
-
-    ctrl -->> view : 11. return(csvFileStream)
-    deactivate ctrl
-
-    view -->> admin : 12. unduhBerkas('users.csv')
+    view -->> admin : 19. unduhBerkas('simpulkata-users-*.csv')
 end
 
 deactivate view

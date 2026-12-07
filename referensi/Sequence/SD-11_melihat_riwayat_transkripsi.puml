@@ -6,34 +6,61 @@ skinparam maxMessageSize 150
 title SD-11: Melihat Riwayat Transkripsi
 
 actor "Pengguna Reguler" as user
-participant ":HalamanRiwayatTranskripsi" as view
-participant ":HistoryController" as ctrl
+participant ":HistoryView" as view
+participant ":TranscriptDetailView" as detail
+participant ":AudioController" as ctrl
 participant ":TabelTranscripts" as dbTrans
 
 '' --- AWAL INTERAKSI: AKTIVASI AKTOR ---
-user -> view : 1. klikMenuRiwayatTranskripsi(filterStatus, page)
+user -> view : 1. bukaMenuRiwayat(statusFilter='all', page=1)
 activate user
 activate view
 
-view -> ctrl : 2. getHistory(userId, page, limit=20, filterStatus)
+view -> ctrl : 2. GET /api/history?page=1&limit=20&status=all
 activate ctrl
 
-ctrl -> dbTrans : 3. selectTranscripts(userId, page, limit, filterStatus)
+ctrl -> ctrl : 3. sanitasiPageDanLimit(Number.isFinite -> fallback 1)
+ctrl -> dbTrans : 4. findHistoryByUserId(userId, filterStatus, limit, offset)
 activate dbTrans
-dbTrans -->> ctrl : 4. return(transcriptList, totalRecords)
+dbTrans -->> ctrl : 5. return(transcriptList, totalRecords)
 deactivate dbTrans
 
-ctrl -> ctrl : 5. formatDataRiwayat(transcriptList, totalRecords)
-activate ctrl
+ctrl -->> view : 6. return(200 OK, historyData, totalRecords)
 deactivate ctrl
 
-ctrl -->> view : 6. return(historyData, totalRecords)
-deactivate ctrl
+view -> view : 7. simpanAllTotalRecords(totalRecords saat filter='all')
 
 alt Terdapat Data Riwayat (Normal Flow)
-    view -->> user : 7a. renderTabelRiwayat(daftarItem, badgeStatus, pagination)
-else else / Alternative: Tidak Ada Riwayat
-    view -->> user : 7b. tampilkanPesan('Belum ada transkripsi. Silakan unggah atau rekam audio')
+    view -->> user : 8a. renderDaftarKartuRiwayat(badge 'Semua', Selesai/Gagal, pencarian)
+
+    opt Pengguna Memfilter Status 'Selesai' atau 'Gagal'
+        user -> view : 9a. klikTabFilterStatus('failed')
+        view -> ctrl : 10a. GET /api/history?page=1&limit=20&status=failed
+        activate ctrl
+        ctrl -->> view : 11a. return(filteredData, filteredTotal)
+        deactivate ctrl
+        alt filteredData Kosong
+            view -->> user : 12a. tampilkanEmptyStateKhususFilter('Belum ada riwayat berstatus Gagal')\n& pertahankan badge 'Semua'
+        else filteredData Ada
+            view -->> user : 12b. renderKartuTerfilter()
+        end
+    end
+
+    opt Pengguna Mengklik Kartu Riwayat 'Selesai'
+        user -> view : 13. klikKartuTranskrip(transcriptId)
+        view -> detail : 14. navigasiKe('/transcripts/' + transcriptId)
+        activate detail
+        detail -> ctrl : 15. GET /api/transcripts/:id
+        activate ctrl
+        ctrl -->> detail : 16. return(raw_text, summary_text, duration_seconds)
+        deactivate ctrl
+        detail -> detail : 17. marked.parse() + DOMPurify.sanitize()
+        detail -->> user : 18. tampilkanDokumenDetailMandiri(Salin & Unduh TXT)
+        deactivate detail
+    end
+
+else else / Alternative: Total Riwayat User Memang 0
+    view -->> user : 8b. tampilkanEmptyState('Belum Ada Transkripsi')
 end
 
 deactivate view
