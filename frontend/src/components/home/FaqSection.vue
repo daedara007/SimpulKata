@@ -67,7 +67,7 @@ const faqs = reactive<FaqItem[]>([
   },
   {
     q: 'Apakah data rekaman dan transkripsi saya aman?',
-    a: 'Sangat aman. Setiap akun memiliki isolasi data masing-masing sehingga rekaman, transkrip, dan rangkuman hanya dapat diakses oleh Anda setelah berhasil masuk ke akun.',
+    a: 'Sangat aman. Berkas audio asli langsung dihapus setelah proses selesai, setiap akun memiliki isolasi data masing-masing, dan hasil transkrip hanya disimpan sementara sesuai masa retensi privasi sebelum dihapus otomatis.',
     open: false,
   },
   {

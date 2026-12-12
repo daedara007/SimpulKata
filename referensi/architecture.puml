@@ -1,0 +1,55 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam roundcorner 12
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam ArrowColor #1F2937
+skinparam ArrowThickness 1.5
+skinparam nodesep 35
+skinparam ranksep 45
+
+title <b>Architecture Diagram — SimpulKata v1.0.2</b>
+
+rectangle "<b>Client Device (Browser)</b>\nVue 3 SPA & Web Audio (MediaRecorder)\nhttps://simpulkata.fragpoint.my.id" as client #FFFFFF;line:1F2937
+
+rectangle "<b>Cloudflare Tunnel (Zero Trust)</b>\nIngress HTTPS (443) -> localhost:8080\nProteksi SSL/TLS & Public Exposure" as cf #FFF7ED;line:EA580C
+
+package "Docker Host / Server Aplikasi (docker-compose.yml)" as docker #FFFFFF;line:111827 {
+  rectangle "<b>Frontend Container (:8080)</b>\nVue 3 + TypeScript + Tailwind CSS\n+ Vite Reverse Proxy (/api/* -> Backend)" as fe #F0FDF4;line:16A34A
+
+  rectangle "<b>Backend Container (:3000)</b>\nFastify 5 + JWT + Bcrypt\nChunked Upload, FFmpeg & music-metadata" as be #F8FAFC;line:334155
+
+  database "<b>PostgreSQL 15 (:5432)</b>\nusers, user_sessions, otp_requests,\ntranscripts, orders, quota_mutations, system_logs" as db #EFF6FF;line:2563EB
+}
+
+together {
+  package "API AI (Eksternal)" as ai #FFFFFF;line:1F2937 {
+    rectangle "<b>Hugging Face Inference API</b>\n• STT: openai/whisper-large-v3\n• LLM: google/gemma-4-31B-it" as hf #FEFCE8;line:CA8A04
+
+    rectangle "<b>OpenRouter API (Fallback)</b>\nLLM: nvidia/nemotron-3-ultra-550b-a55b:free" as or #F8FAFC;line:64748B
+  }
+
+  package "Payment Gateway & Email" as ext #FFFFFF;line:1F2937 {
+    rectangle "<b>Midtrans Payment Gateway</b>\nSnap Token, Status API (/sync)\n& Webhook SHA-512" as midtrans #EFF6FF;line:2563EB
+
+    rectangle "<b>Resend Email API</b>\nPengiriman Kode OTP 6-Digit\n(Registrasi, Lupa Sandi, Ganti Email)" as resend #F8FAFC;line:64748B
+  }
+}
+
+client <--> cf : " HTTPS (443)"
+cf <--> fe : " Ingress :8080"
+fe <--> be : " Reverse Proxy /api/*\n (http://backend:3000)"
+be <--> db : " SQL Pool (pg)"
+
+be <--> hf : " HTTPS Outbound\n (Langsung)"
+be <--> or : " Fallback LLM\n (Langsung)"
+be <--> midtrans : " Checkout & /sync\n (Langsung)"
+be --> resend : " Kirim OTP\n (Langsung)"
+
+midtrans .[#2563EB].> cf : " 1. Webhook Masuk\n POST /api/webhook/payment"
+cf .[#2563EB].> fe : " 2. Teruskan ke :8080"
+fe .[#2563EB].> be : " 3. Proxy /api/* ke Backend"
+
+@enduml

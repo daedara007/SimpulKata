@@ -201,8 +201,8 @@ async function run() {
       recordResult(
         'BB-53',
         'Healthcheck Backend API (/api/health)',
-        health.status === 200 && health.data?.version === '1.0.2',
-        `HTTP ${health.status}, version=${health.data?.version}`
+        health.status === 200 && health.data?.version === '1.1.0' && typeof health.data?.retentionDays === 'number',
+        `HTTP ${health.status}, version=${health.data?.version}, retentionDays=${health.data?.retentionDays}`
       );
 
       const dbHealth = await apiRequest('/health/db');
@@ -554,12 +554,15 @@ async function run() {
     // 7. HISTORY, MARKDOWN/XSS, COPY/TXT DOWNLOAD, UI DELETE CONFIRM & MOBILE (BB-27..BB-33, BB-55, BB-17)
     // =========================================================================
     {
-      const summaryPayload = `### Topik Utama\\nEvaluasi Rapat Testing SimpulKata\\n\\n### Poin-Poin Penting\\n- **Validasi Input**: Cek format file dan kuota lokal.\\n- **Keamanan XSS**: Tag berbahaya <script>window.__xss=1</script> harus terhapus.\\n\\n### Tindak Lanjut\\n- Lakukan pengujian black-box di mobile dan desktop.`;
+      const summaryPayload = `### Topik Utama\\nEvaluasi Rapat *Penting* Testing SimpulKata\\n\\n### Poin-Poin Penting\\n- **Validasi Input**: Cek format file dan kuota lokal.\\n- **Keamanan XSS**: Tag berbahaya <script>window.__xss=1</script> harus terhapus.\\n\\n### Tindak Lanjut\\n- Lakukan pengujian black-box di mobile dan desktop.`;
       const tCompletedId = psqlQuery(
         `INSERT INTO transcripts (user_id, original_file_name, file_path, status, raw_text, summary_text, duration_seconds, tokens_used) VALUES ('${bbUserId}', 'rapat_evaluasi_bb.mp3', 'deleted', 'completed', 'Selamat pagi tim, hari ini kita bahas evaluasi pengujian perangkat lunak.', E'${summaryPayload}', 120, 45) RETURNING id;`
       );
       psqlQuery(
         `INSERT INTO transcripts (user_id, original_file_name, file_path, status, raw_text, summary_text, duration_seconds, tokens_used) VALUES ('${bbUserId}', 'audio_gagal_bb.mp3', 'deleted', 'failed', '', '', 0, 0);`
+      );
+      psqlQuery(
+        `INSERT INTO transcripts (user_id, original_file_name, file_path, status, raw_text, summary_text, duration_seconds, tokens_used, created_at) VALUES ('${bbUserId}', 'arsip_kedaluwarsa_bb.mp3', 'deleted', 'completed', 'Arsip lama 8 hari.', 'Ringkasan lama.', 60, 10, NOW() - INTERVAL '8 days');`
       );
       psqlQuery(
         `INSERT INTO quota_mutations (user_id, type, amount_seconds, balance_before, balance_after, description, reference_type, reference_id) VALUES ('${bbUserId}', 'DEBIT', 120, 13800, 13680, 'Transkripsi audio rapat_evaluasi_bb.mp3', 'TRANSCRIPTION', '${tCompletedId}');`
@@ -568,7 +571,26 @@ async function run() {
       // Navigate to /history Desktop
       await page.goto(`${BASE_URL}/history`, { waitUntil: 'networkidle0' });
       await waitForBodyText(page, 'rapat_evaluasi_bb.mp3', 10000);
+      await sleep(300);
+      const histTextInit = await page.evaluate(() => document.body.innerText);
+      const expiredAutoPurged = !histTextInit.includes('arsip_kedaluwarsa_bb.mp3');
+      const hasRetentionDisclaimer = histTextInit.includes('dihapus otomatis setelah 7 hari');
+      const hasCountdownBadge = histTextInit.includes('sebelum dihapus') && histTextInit.includes('Tersisa');
+      const histMdCheck = await page.evaluate(() => {
+        const preview = document.querySelector('.history-summary-markdown');
+        const hasEm = preview ? preview.querySelectorAll('em').length > 0 : false;
+        const noRawStar = preview ? !(preview.innerText || '').includes('*Penting*') : false;
+        return { hasEm, noRawStar };
+      });
       const shotHistDesktop = await saveShot(page, 'BB-29_history_desktop.png');
+      const shotRetention = await saveShot(page, 'BB-57_history_retention_markdown.png');
+      recordResult(
+        'BB-57',
+        'Retensi 7 hari: disclaimer, timer, auto-cleanup data >7 hari & pratinjau Markdown rapi',
+        expiredAutoPurged && hasRetentionDisclaimer && hasCountdownBadge && histMdCheck.hasEm && histMdCheck.noRawStar,
+        `autoPurged=${expiredAutoPurged}, disclaimer=${hasRetentionDisclaimer}, timer=${hasCountdownBadge}, emRendered=${histMdCheck.hasEm}`,
+        shotRetention
+      );
 
       // Test status filter "Selesai"
       await clickByText(page, 'button', 'Selesai');
@@ -597,7 +619,7 @@ async function run() {
 
       // BB-30 & BB-27: Open transcript detail page & verify Markdown + DOMPurify
       await clickByText(page, 'h3, h4, a, button', 'rapat_evaluasi_bb.mp3');
-      await waitForBodyText(page, 'Evaluasi Rapat Testing SimpulKata', 10000);
+      await waitForBodyText(page, 'Evaluasi Rapat Penting Testing SimpulKata', 10000);
       await sleep(400);
       const xssCheck = await page.evaluate(() => {
         const container = document.querySelector('.summary-markdown');
@@ -971,6 +993,55 @@ async function run() {
       await waitForBodyText(page, 'ditangguhkan', 8000);
       const shotSuspLogin = await saveShot(page, 'BB-09_login_suspended.png');
       recordResult('BB-09', 'Login akun berstatus SUSPENDED ditolak (403)', true, 'Pesan penangguhan oleh Administrator tampil di UI', shotSuspLogin);
+    }
+
+    // =========================================================================
+    // 10. HALAMAN KEBIJAKAN PRIVASI, KETENTUAN LAYANAN & HALAMAN 404 (BB-58, BB-59)
+    // =========================================================================
+    {
+      await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle0' });
+      const navText = await page.evaluate(() => document.querySelector('header nav')?.innerText || '');
+      const navNoPrivacy = !navText.toLowerCase().includes('privasi');
+
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await sleep(300);
+      await clickByText(page, 'footer a', 'Kebijakan Privasi');
+      await waitForBodyText(page, '1. Ikhtisar', 8000);
+      await sleep(400);
+      const privText = await page.evaluate(() => document.body.innerText);
+      const privOk = page.url().includes('/privasi') && privText.includes('7 hari');
+      const shotPrivacy = await saveShot(page, 'BB-58_privacy_policy.png');
+
+      await clickByText(page, 'footer a', 'Ketentuan Layanan');
+      await waitForBodyText(page, '1. Penerimaan Ketentuan', 8000);
+      await sleep(400);
+      const termsText = await page.evaluate(() => document.body.innerText);
+      const termsOk = page.url().includes('/ketentuan') && termsText.includes('7 hari');
+      const shotTerms = await saveShot(page, 'BB-58_terms_of_service.png');
+
+      recordResult(
+        'BB-58',
+        'Halaman Kebijakan Privasi (/privasi) & Ketentuan Layanan (/ketentuan) + Navbar tanpa Privasi',
+        navNoPrivacy && privOk && termsOk,
+        `navNoPrivacy=${navNoPrivacy}, privOk=${privOk}, termsOk=${termsOk}`,
+        `${shotPrivacy}, ${shotTerms}`
+      );
+
+      // BB-59: Halaman 404 Not Found
+      await page.goto(`${BASE_URL}/halaman-tidak-ditemukan-404`, { waitUntil: 'networkidle0' });
+      await waitForBodyText(page, 'Halaman Tidak Ditemukan', 8000);
+      await sleep(300);
+      const shot404 = await saveShot(page, 'BB-59_not_found_404.png');
+      await clickByText(page, 'a', 'Kembali ke Beranda');
+      await waitForBodyText(page, 'Mulai Gratis', 8000);
+      const backHomeOk = new URL(page.url()).pathname === '/';
+      recordResult(
+        'BB-59',
+        'Halaman 404 Not Found & tombol Kembali ke Beranda',
+        backHomeOk,
+        `Redirected back to ${page.url()}`,
+        shot404
+      );
     }
 
     console.log('\n📊 RINGKASAN EKSEKUSI BLACK-BOX PUPPETEER:');

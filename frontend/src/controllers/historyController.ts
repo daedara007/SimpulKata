@@ -1,5 +1,6 @@
 import { ref } from 'vue';
 import { audioModel } from '../models/audioModel';
+import { DEFAULT_RETENTION_DAYS } from '../utils';
 import type { TranscriptItem } from '../types';
 
 /**
@@ -22,6 +23,7 @@ export function useHistoryController() {
   const isLoadingHistory = ref<boolean>(false);
   const historyError = ref<string>('');
   const statusFilter = ref<HistoryStatusFilter>('all');
+  const retentionDays = ref<number>(DEFAULT_RETENTION_DAYS);
 
   function setStatusFilter(filter: HistoryStatusFilter) {
     statusFilter.value = filter;
@@ -57,6 +59,9 @@ export function useHistoryController() {
         }
         currentPage.value = (response as any).page ?? rawData?.pagination?.page ?? page;
         totalPages.value = (response as any).totalPages ?? rawData?.pagination?.totalPages ?? 1;
+        if (typeof response.retentionDays === 'number') {
+          retentionDays.value = response.retentionDays;
+        }
 
         if (onAutoSelect && historyList.value.length > 0) {
           onAutoSelect(historyList.value);
@@ -131,6 +136,7 @@ export function useHistoryController() {
     isLoadingHistory,
     historyError,
     statusFilter,
+    retentionDays,
     setStatusFilter,
     fetchHistory,
     selectHistoryItem,

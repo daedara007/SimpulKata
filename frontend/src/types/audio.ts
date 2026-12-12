@@ -35,6 +35,7 @@ export interface HistoryData {
 
 export interface HistoryResponse {
   status: string;
+  retentionDays?: number;
   data: HistoryData;
 }
 

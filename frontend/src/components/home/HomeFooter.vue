@@ -37,10 +37,18 @@
         <span>&bull;</span>
         <span>Platform Transkripsi & Rangkuman AI</span>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <RouterLink to="/ketentuan" class="text-slate-400 hover:text-indigo-300 transition-colors">
+          Ketentuan Layanan
+        </RouterLink>
+        <span>&bull;</span>
+        <RouterLink to="/privasi" class="text-slate-400 hover:text-indigo-300 transition-colors">
+          Kebijakan Privasi
+        </RouterLink>
+        <span>&bull;</span>
         <p>&copy; 2026 SimpulKata. Hak Cipta Dilindungi.</p>
         <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-          v1.0.2
+          v1.1.0
         </span>
       </div>
     </footer>

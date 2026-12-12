@@ -122,6 +122,19 @@
       </div>
     </div>
 
+    <!-- Catatan Ketentuan & Kebijakan Privasi -->
+    <p class="text-[11px] text-center text-slate-400 leading-relaxed">
+      Dengan mendaftar, Anda menyetujui
+      <RouterLink to="/ketentuan" class="text-indigo-400 hover:text-indigo-300 underline font-medium">
+        Ketentuan Layanan
+      </RouterLink>
+      dan
+      <RouterLink to="/privasi" class="text-indigo-400 hover:text-indigo-300 underline font-medium">
+        Kebijakan Privasi
+      </RouterLink>
+      SimpulKata.
+    </p>
+
     <!-- Tombol Daftar -->
     <button
       type="submit"

@@ -8,6 +8,18 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/HomeView.vue'),
   },
   {
+    path: '/privasi',
+    name: 'privacy',
+    alias: ['/privacy', '/privacy-policy'],
+    component: () => import('../views/PrivacyPolicyView.vue'),
+  },
+  {
+    path: '/ketentuan',
+    name: 'terms',
+    alias: ['/terms', '/terms-of-service', '/syarat-ketentuan'],
+    component: () => import('../views/TermsOfServiceView.vue'),
+  },
+  {
     path: '/login',
     name: 'login',
     component: () => import('../views/AuthView.vue'),
@@ -84,7 +96,8 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/:pathMatch(.*)*',
-    redirect: '/',
+    name: 'not-found',
+    component: () => import('../views/NotFoundView.vue'),
   },
 ];
 

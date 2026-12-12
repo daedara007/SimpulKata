@@ -19,6 +19,10 @@ vi.mock('../src/models/transcriptModel', () => {
     createProcessing: vi.fn(),
     markCompleted: vi.fn(),
     markFailed: vi.fn(),
+    findByIdAndUserId: vi.fn(),
+    countHistory: vi.fn(),
+    findHistory: vi.fn(),
+    deleteOlderThanDays: vi.fn(),
   };
   return { default: mock, transcriptModel: mock };
 });
@@ -189,5 +193,47 @@ describe('White-Box: audioController.processAudio (Basis Path Testing)', () => {
     expect(reply.statusCode).toBe(402);
     expect(reply.payload.code).toBe('INSUFFICIENT_QUOTA');
     expect(aiService.transcribeAudio).not.toHaveBeenCalled();
+  });
+});
+
+describe('Retention Cleanup Integration: audioController history & detail', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('menjalankan pembersihan retensi saat getHistory dipanggil sebelum membaca riwayat', async () => {
+    const { transcriptModel } = await import('../src/models/transcriptModel');
+    vi.mocked(transcriptModel.deleteOlderThanDays).mockResolvedValueOnce(2);
+    vi.mocked(transcriptModel.countHistory).mockResolvedValueOnce(1);
+    vi.mocked(transcriptModel.findHistory).mockResolvedValueOnce([]);
+
+    const req: any = { user: { id: 'u1' }, query: {} };
+    const reply = createMockReply();
+    await audioController.getHistory(req, reply);
+
+    expect(transcriptModel.deleteOlderThanDays).toHaveBeenCalledWith(7);
+    expect(reply.statusCode).toBe(200);
+    expect(reply.payload.retentionDays).toBe(7);
+  });
+
+  it('mengembalikan 404 NOT_FOUND di getTranscriptStatus jika transkrip terhapus oleh retensi', async () => {
+    const { transcriptModel } = await import('../src/models/transcriptModel');
+    vi.mocked(transcriptModel.findByIdAndUserId)
+      .mockResolvedValueOnce({
+        id: 't-expired',
+        status: 'completed',
+        raw_text: 'teks lama',
+        created_at: new Date('2020-01-01T00:00:00Z'),
+      } as any)
+      .mockResolvedValueOnce(null);
+    vi.mocked(transcriptModel.deleteOlderThanDays).mockResolvedValueOnce(1);
+
+    const req: any = { user: { id: 'u1' }, params: { id: 't-expired' } };
+    const reply = createMockReply();
+    await audioController.getTranscriptStatus(req, reply);
+
+    expect(transcriptModel.deleteOlderThanDays).toHaveBeenCalledWith(7);
+    expect(reply.statusCode).toBe(404);
+    expect(reply.payload.code).toBe('NOT_FOUND');
   });
 });

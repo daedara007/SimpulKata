@@ -2,6 +2,7 @@ import { ref } from 'vue';
 import { audioModel } from '../models/audioModel';
 import { getFileExtension, formatFileSize } from '../utils/formatters';
 import { wakeLockManager, enablePageExitGuard, disablePageExitGuard } from '../utils/wakeLock';
+import { DEFAULT_RETENTION_DAYS } from '../utils/retention';
 import type { TranscriptItem } from '../types';
 
 const ALLOWED_EXTENSIONS = ['.mp3', '.wav', '.m4a', '.webm', '.ogg'];
@@ -47,6 +48,8 @@ export function useAudioController() {
   const transcriptId = ref<string>('');
   const rawText = ref<string>('');
   const summaryText = ref<string>('');
+  const createdAt = ref<string>('');
+  const retentionDays = ref<number>(DEFAULT_RETENTION_DAYS);
   const meta = ref<AudioMeta>({
     durationSeconds: 0,
     tokensUsed: 0,
@@ -109,6 +112,10 @@ export function useAudioController() {
     transcriptId.value = data.transcript_id || data.id || '';
     rawText.value = data.raw_text || '';
     summaryText.value = data.summary_text || '';
+    createdAt.value = data.created_at || new Date().toISOString();
+    if (typeof data.retentionDays === 'number') {
+      retentionDays.value = data.retentionDays;
+    }
     meta.value = {
       durationSeconds: data.duration_seconds || 0,
       tokensUsed: data.tokens_used || 0,
@@ -151,6 +158,8 @@ export function useAudioController() {
                 summary_text: item.summary_text,
                 duration_seconds: item.duration_seconds,
                 tokens_used: item.tokens_used,
+                created_at: item.created_at,
+                retentionDays: res.retentionDays,
               },
               onCompleted
             );
@@ -248,7 +257,13 @@ export function useAudioController() {
         // Lakukan polling status transkrip secara asinkron (CR-06)
         await pollTranscript(activeTranscriptId, { onProgressUpdate, onCompleted });
       } else if (response.data?.status === 'success') {
-        displayResults(response.data.data, onCompleted);
+        displayResults(
+          {
+            ...(response.data.data || {}),
+            retentionDays: (response.data as any).retentionDays,
+          },
+          onCompleted
+        );
       } else {
         throw new Error(response.data?.message || 'Gagal memproses audio');
       }
@@ -292,6 +307,8 @@ export function useAudioController() {
     transcriptId,
     rawText,
     summaryText,
+    createdAt,
+    retentionDays,
     meta,
     errorMessage,
     triggerFileInput,

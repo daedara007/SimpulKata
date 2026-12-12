@@ -1,11 +1,11 @@
 # 📋 Dokumen Pengujian Perangkat Lunak — Black-Box Testing
 
 **Proyek**: SimpulKata (Platform Transkripsi Audio & Rangkuman AI)  
-**Versi Aplikasi**: `v1.0.2`  
+**Versi Aplikasi**: `v1.1.0`  
 **Mata Kuliah**: Implementasi dan Pengujian Perangkat Lunak (IPPL)  
 **Pengembang / Penguji**: Kevin Jonathan Wijaya (NIM: 11241040)  
-**Tanggal Pengujian**: 6 Desember 2026  
-**Referensi Kebutuhan**: `referensi/SRS.md` (UC-01 s/d UC-18), `referensi/SDD.md`, `referensi/Sequence/SD-01..SD-18`
+**Tanggal Pengujian**: 13 Desember 2026  
+**Referensi Kebutuhan**: `referensi/SRS.md` (UC-01 s/d UC-21), `referensi/SDD.md`, `referensi/Sequence/SD-01..SD-18`
 
 ---
 
@@ -17,8 +17,8 @@ Pengujian **Black-Box** dilakukan untuk memverifikasi fungsionalitas sistem dari
 2. ***Boundary Value Analysis* (BVA)**: Menguji nilai batas kritis (contoh: ukuran berkas maksimal `200 MB`, file kosong `0 bytes`, panjang password min `8` karakter, kode OTP `6` digit, penambahan kuota manual admin rentang `1..10.000` menit, saldo kuota `0` detik).
 3. ***Use Case & Error Handling Testing***: Memastikan alur utama (*Happy Case*), alur penolakan (*Bad Case*), dan kondisi keamanan/edge (*Edge/Security Case*) berjalan sesuai spesifikasi.
 
-> **Catatan Bukti Pengujian (Terverifikasi 6 Desember 2026)**:
-> - Test case bertanda **`[Puppeteer Verified]`** telah dijalankan secara otomatis menggunakan Chromium *headless* melalui skrip [`scripts/blackbox/run-blackbox.mjs`](../scripts/blackbox/run-blackbox.mjs) terhadap aplikasi aktif (`http://localhost:8080`, `v1.0.2`, `NODE_ENV=production`) dengan **52/52 skenario lolos (0 gagal)** dan menghasilkan **43 tangkapan layar PNG aktual** di direktori `referensi/screenshots/`.
+> **Catatan Bukti Pengujian (Terverifikasi 13 Desember 2026)**:
+> - Test case bertanda **`[Puppeteer Verified]`** telah dijalankan secara otomatis menggunakan Chromium *headless* melalui skrip [`scripts/blackbox/run-blackbox.mjs`](../scripts/blackbox/run-blackbox.mjs) terhadap aplikasi aktif (`http://localhost:8080`, `v1.1.0`, `NODE_ENV=production`) dengan **55/55 skenario lolos (0 gagal)** dan menghasilkan **47 tangkapan layar PNG aktual** di direktori `referensi/screenshots/`.
 > - Test case bertanda **`[API Verified]`** diverifikasi langsung ke backend `http://localhost:3000`.
 > - **Temuan Bug Nyata saat Eksekusi Black-Box (`BB-15`)**: Saat menguji ubah kata sandi melalui UI modal profil, ditemukan bahwa pesan sukses `pwdSuccessMessage` sempat langsung terhapus oleh pemanggilan `resetPasswordForm()` sebelum dirender ke layar. Perbaikan telah diterapkan pada `frontend/src/controllers/useProfileController.ts`, di-*rebuild*, dan diverifikasi kembali hingga tampil sempurna (`screenshots/BB-15_change_password.png`).
 
@@ -32,10 +32,10 @@ Pengujian **Black-Box** dilakukan untuk memverifikasi fungsionalitas sistem dari
 | Profil, Kata Sandi & Kuota | UC-04, UC-05, UC-06 | 6 | Pass |
 | Audio, Chunked Upload & Transkripsi AI | UC-07, UC-08, UC-09, UC-10 | 10 | Pass |
 | Riwayat & Arsip Transkripsi | UC-11, UC-12 | 5 | Pass |
-| Pembayaran Midtrans, Auto-Sync & Mutasi Kuota | UC-13, UC-14, UC-18 | 9 | Pass |
-| Panel Administrator & Keamanan RBAC | UC-15, UC-16, UC-17 + v1.0.1-beta | 10 | Pass |
-| Kesehatan Sistem & Responsivitas Mobile | Non-Fungsional | 4 | Pass |
-| **Total Kasus Uji Black-Box** | **UC-01 s/d UC-18 + v1.0.1-beta** | **56** | **Pass** |
+| Pembayaran Midtrans, Auto-Sync & Mutasi Kuota | UC-13, UC-14, UC-18, UC-19 | 9 | Pass |
+| Panel Administrator & Keamanan RBAC | UC-15, UC-16, UC-17, UC-20, UC-21 | 10 | Pass |
+| Kesehatan Sistem, Privasi/Retensi & UI Fallback | Non-Fungsional (NFR-01..NFR-09) | 7 | Pass |
+| **Total Kasus Uji Black-Box** | **UC-01 s/d UC-21 + NFR-01..NFR-09** | **59** | **Pass** |
 
 ---
 
@@ -113,12 +113,12 @@ Pengujian **Black-Box** dilakukan untuk memverifikasi fungsionalitas sistem dari
 | **BB-38** | UC-14 | Proteksi Idempotency webhook duplikat | Edge | Kirim ulang webhook `settlement` untuk `order_id` yang sudah berstatus `completed` | Webhook kedua diabaikan aman tanpa menambah saldo kuota dua kali | Saldo tidak bertambah ganda (`duplicate: true`) | Pass | Vitest `WB-PAY-04` |
 | **BB-39** | UC-14 | Auto-Sync pesanan *pending* & kedaluwarsa (`sync`) | Happy | Tampilkan pesanan `pending` di `/transactions` lalu panggil `POST /api/orders/:orderNumber/sync` | Pesanan `pending` tampil di UI dan endpoint sync merespons `HTTP 200` | `[Puppeteer + API Verified]` Pesanan pending tampil & sync berjalan | Pass | [BB-39_pending_order_sync.png](screenshots/BB-39_pending_order_sync.png) |
 | **BB-40** | UC-18 | Melihat riwayat pembelian pribadi (`/transactions`) | Happy | Buka menu **Tagihan** -> Tab **Riwayat Pembelian (Top Up)** | Menampilkan daftar order milik pengguna yang sedang login saja | `[Puppeteer Verified]` Invoice `ORD-...` tampil sesuai akun | Pass | [BB-36_bb40_transactions_orders.png](screenshots/BB-36_bb40_transactions_orders.png) |
-| **BB-41** | UC-18 | Melihat buku besar **Mutasi Saldo Kuota** & filter (`Semua`/`Masuk`/`Keluar`) | Happy | Buka tab **Mutasi Saldo Kuota**, klik filter `+ Kuota Masuk` | Menampilkan mutasi `CREDIT` (+ hijau) dan saldo akhir dengan filter aktif | `[Puppeteer Verified]` Mutasi top-up & registrasi tampil rapi | Pass | [BB-41_quota_mutations.png](screenshots/BB-41_quota_mutations.png) |
+| **BB-41** | UC-19 | Melihat buku besar **Mutasi Saldo Kuota** & filter (`Semua`/`Masuk`/`Keluar`) | Happy | Buka tab **Mutasi Saldo Kuota**, klik filter `+ Kuota Masuk` | Menampilkan mutasi `CREDIT` (+ hijau) dan saldo akhir dengan filter aktif | `[Puppeteer Verified]` Mutasi top-up & registrasi tampil rapi | Pass | [BB-41_quota_mutations.png](screenshots/BB-41_quota_mutations.png) |
 | **BB-42** | UC-18 | Akses halaman Tagihan oleh user belum login | Bad | Buka `/transactions` sebelum autentikasi | Router guard mengarahkan ke `/login?redirect=/transactions` | `[Puppeteer Verified]` Redirect otomatis ke `/login` | Pass | [BB-42_auth_guard_redirect.png](screenshots/BB-42_auth_guard_redirect.png) |
 
 ---
 
-### F. Panel Administrator & Fitur Kontrol v1.0.1-beta (UC-15, UC-16, UC-17)
+### F. Panel Administrator & Fitur Kontrol Pengguna (UC-15, UC-16, UC-17, UC-20, UC-21)
 
 | ID | Use Case | Skenario Pengujian | Tipe | Langkah Pengujian & Data Uji | Expected Result | Actual Result | Status | Bukti / Screenshot |
 |---|---|---|---|---|---|---|---|---|
@@ -126,10 +126,10 @@ Pengujian **Black-Box** dilakukan untuk memverifikasi fungsionalitas sistem dari
 | **BB-44** | UC-15 | Memantau Log Sistem, filter level & sumber modul (`PAYMENT`) | Happy | Login Admin, buka `/admin/logs`, pilih filter sumber `PAYMENT` | Menampilkan entri log terkait pembayaran dan penambahan kuota manual | `[Puppeteer Verified]` Filter `PAYMENT` menampilkan log penambahan kuota | Pass | [BB-44_admin_logs_payment.png](screenshots/BB-44_admin_logs_payment.png) |
 | **BB-45** | UC-15 | Ekspor Log Sistem ke CSV | Happy | Klik tombol **Ekspor CSV** pada halaman Log Sistem | Mengunduh berkas `simpulkata-logs-*.csv` valid berisi data log terformat | `[Puppeteer Verified]` Berkas CSV terunduh & valid (`>20 bytes`) | Pass | [BB-45_admin_logs_csv.png](screenshots/BB-45_admin_logs_csv.png) |
 | **BB-46** | UC-16 | Daftar Pengguna, pencarian & modal Detail Pengguna | Happy | Buka `/admin/users`, cari `bbUserNewEmail` + Enter, klik **Detail** | Modal terbuka dengan backdrop blur penuh sampai atas (via `<Teleport>`), menampilkan profil & mutasi | `[Puppeteer Verified]` Modal `BB Tester Updated` tampil menutupi seluruh viewport | Pass | [BB-46_bb47_admin_user_detail_modal.png](screenshots/BB-46_bb47_admin_user_detail_modal.png) |
-| **BB-47** | v1.0.1-beta | Penyamaran privasi mutasi transkrip pada tampilan Admin | Edge (Privacy) | Lihat tab **Riwayat Mutasi** di modal detail user yang memiliki record transkripsi | Keterangan transkrip disamarkan (`Pemakaian Transkripsi Audio`) tanpa menampilkan nama file asli | `[Puppeteer Verified]` `Filename hidden=true`, label generik tampil | Pass | [BB-46_bb47_admin_user_detail_modal.png](screenshots/BB-46_bb47_admin_user_detail_modal.png) |
-| **BB-48** | v1.0.1-beta | Penambahan kuota manual oleh Admin (`1..10.000` menit) | Happy/BVA | Pada tab **+ Tambah Kuota**, klik `+30 Menit`, isi catatan, submit; uji API input `0` | Input `30` sukses menambah saldo `+30 mnt`; input `0` ditolak `400` | `[Puppeteer + API Verified]` Penambahan `+30 mnt` sukses, input `0` ditolak `400` | Pass | [BB-48_admin_add_quota.png](screenshots/BB-48_admin_add_quota.png) |
-| **BB-49** | v1.0.1-beta | Penangguhan akun (`SUSPENDED`) & pengaktifan kembali (`ACTIVE`) | Happy | Klik **Tangguhkan Akun** -> konfirmasi **Ya, Tangguhkan** | Status berubah `SUSPENDED`, seluruh sesi aktif user dicabut seketika | `[Puppeteer Verified]` Badge status berubah menjadi `SUSPENDED` | Pass | [BB-49_admin_suspend_user.png](screenshots/BB-49_admin_suspend_user.png) |
-| **BB-50** | v1.0.1-beta | Larangan menangguhkan sesama akun Administrator | Edge (Security) | Admin memanggil `PATCH /api/admin/users/:adminId/status` menjadi `SUSPENDED` | Ditolak `403 CANNOT_MODIFY_ADMIN_STATUS` (tombol tangguhkan juga disembunyikan di UI admin) | `[API Verified]` Ditolak `HTTP 403` (+ Vitest `WB-ADM-06`) | Pass | Output Puppeteer & Vitest |
+| **BB-47** | UC-16 / Privacy | Penyamaran privasi mutasi transkrip pada tampilan Admin | Edge (Privacy) | Lihat tab **Riwayat Mutasi** di modal detail user yang memiliki record transkripsi | Keterangan transkrip disamarkan (`Pemakaian Transkripsi Audio`) tanpa menampilkan nama file asli | `[Puppeteer Verified]` `Filename hidden=true`, label generik tampil | Pass | [BB-46_bb47_admin_user_detail_modal.png](screenshots/BB-46_bb47_admin_user_detail_modal.png) |
+| **BB-48** | UC-20 | Penambahan kuota manual oleh Admin (`1..10.000` menit) | Happy/BVA | Pada tab **+ Tambah Kuota**, klik `+30 Menit`, isi catatan, submit; uji API input `0` | Input `30` sukses menambah saldo `+30 mnt`; input `0` ditolak `400` | `[Puppeteer + API Verified]` Penambahan `+30 mnt` sukses, input `0` ditolak `400` | Pass | [BB-48_admin_add_quota.png](screenshots/BB-48_admin_add_quota.png) |
+| **BB-49** | UC-21 | Penangguhan akun (`SUSPENDED`) & pengaktifan kembali (`ACTIVE`) | Happy | Klik **Tangguhkan Akun** -> konfirmasi **Ya, Tangguhkan** | Status berubah `SUSPENDED`, seluruh sesi aktif user dicabut seketika | `[Puppeteer Verified]` Badge status berubah menjadi `SUSPENDED` | Pass | [BB-49_admin_suspend_user.png](screenshots/BB-49_admin_suspend_user.png) |
+| **BB-50** | UC-21 | Larangan menangguhkan sesama akun Administrator | Edge (Security) | Admin memanggil `PATCH /api/admin/users/:adminId/status` menjadi `SUSPENDED` | Ditolak `403 CANNOT_MODIFY_ADMIN_STATUS` (tombol tangguhkan juga disembunyikan di UI admin) | `[API Verified]` Ditolak `HTTP 403` (+ Vitest `WB-ADM-06`) | Pass | Output Puppeteer & Vitest |
 | **BB-51** | UC-17 | Melihat Transaksi Global & statistik total pendapatan | Happy | Buka `/admin/transactions` | Menampilkan 4 widget metrik pendapatan & tabel transaksi seluruh user | `[Puppeteer Verified]` 4 widget revenue & tabel transaksi global tampil | Pass | [BB-51_admin_transactions.png](screenshots/BB-51_admin_transactions.png) |
 | **BB-52** | UC-17 | Ekspor Transaksi Global ke CSV | Happy | Klik tombol **Ekspor CSV** pada halaman Transaksi Global | Mengunduh laporan `simpulkata-transactions-*.csv` terformat lengkap | `[Puppeteer Verified]` Berkas CSV transaksi terunduh & valid | Pass | [BB-52_admin_transactions_csv.png](screenshots/BB-52_admin_transactions_csv.png) |
 
@@ -139,10 +139,13 @@ Pengujian **Black-Box** dilakukan untuk memverifikasi fungsionalitas sistem dari
 
 | ID | Kategori | Skenario Pengujian | Tipe | Langkah Pengujian & Data Uji | Expected Result | Actual Result | Status | Bukti / Screenshot |
 |---|---|---|---|---|---|---|---|---|
-| **BB-53** | Health | Healthcheck backend API & versi | Happy | `GET /api/health` | `200 OK`, mengembalikan `version: "1.0.2"` (`production`) | `[API Verified]` `HTTP 200`, `"version":"1.0.2"`, `"environment":"production"` | Pass | Output Puppeteer & `curl` |
+| **BB-53** | Health | Healthcheck backend API, versi & konfigurasi retensi | Happy | `GET /api/health` | `200 OK`, mengembalikan `version: "1.1.0"` dan `retentionDays: 7` | `[API Verified]` `HTTP 200`, `"version":"1.1.0"`, `"retentionDays":7` | Pass | Output Puppeteer & `curl` |
 | **BB-54** | Health | Healthcheck koneksi PostgreSQL | Happy | `GET /health/db` | `200 OK`, `database: "connected"`, versi PostgreSQL 15 | `[API Verified]` `HTTP 200`, `database: "connected"` | Pass | Output Puppeteer & `curl` |
 | **BB-55** | Mobile UI | Tata letak Dashboard & Riwayat pada layar ponsel (`375px`) | Happy | Buka `/dashboard` & `/history` dengan Puppeteer Mobile (`375x812`) | Navigasi bawah mobile tampil rapi, filter tab Riwayat `w-fit`, tanpa horizontal overflow | `[Puppeteer Verified]` `scrollWidth <= innerWidth (true)`, UI bersih | Pass | [BB-55_mobile_history_375px.png](screenshots/BB-55_mobile_history_375px.png) |
 | **BB-56** | Proxy / Tunnel | Akses aplikasi via Reverse Proxy / Cloudflare Tunnel HTTPS & Landing Page Paket/FAQ | Happy | Akses `/` (paket kuota & FAQ terbaru) serta pastikan seluruh request `/api/*` relatif | Paket kuota Midtrans (Rp 50rb/100rb/250rb) & FAQ terbaru tampil, jalur relatif berjalan via tunnel HTTPS | `[Puppeteer Verified]` Kartu paket & FAQ terbaru tampil rapi; jalur proxy relatif aktif | Pass | [BB-00_landing_pricing.png](screenshots/BB-00_landing_pricing.png), [BB-00_landing_faq.png](screenshots/BB-00_landing_faq.png) |
+| **BB-57** | NFR-09 / UC-11 | Retensi privasi 7 hari: disclaimer, timer hitung mundur, auto-cleanup data >7 hari & pratinjau Markdown | Happy/Edge | Sisipkan transkrip berumur `8 hari` di DB lalu buka `/history`; periksa item valid bermarkdown `*Penting*` | Transkrip >7 hari otomatis terhapus *on-demand*, disclaimer & timer `Tersisa 6 hari 23 jam sebelum dihapus` tampil, `*Penting*` ter-render HTML `<em>` | `[Puppeteer Verified]` `autoPurged=true`, `disclaimer=true`, `timer=true`, `emRendered=true` | Pass | [BB-57_history_retention_markdown.png](screenshots/BB-57_history_retention_markdown.png) |
+| **BB-58** | NFR-09 | Halaman publik Kebijakan Privasi (`/privasi`) & Ketentuan Layanan (`/ketentuan`) serta navbar tanpa Privasi | Happy | Cek `<header nav>` bebas tautan `Privasi`, lalu buka `/privasi` dan `/ketentuan` dari tautan footer | Navbar bersih tanpa `Privasi`; kedua dokumen legal memuat kebijakan retensi dinamis `7 hari` dari `/api/health` | `[Puppeteer Verified]` `navNoPrivacy=true`, `privOk=true`, `termsOk=true` | Pass | [BB-58_privacy_policy.png](screenshots/BB-58_privacy_policy.png), [BB-58_terms_of_service.png](screenshots/BB-58_terms_of_service.png) |
+| **BB-59** | NFR-08 | Halaman fallback 404 Not Found & tombol kembali ke Beranda | Bad/UX | Buka rute tidak valid `/halaman-tidak-ditemukan-404`, lalu klik **Kembali ke Beranda** | Tampil halaman `404 Halaman Tidak Ditemukan` sederhana dengan satu tombol yang mengarahkan ke `/` | `[Puppeteer Verified]` Halaman 404 tampil & redirect kembali ke `/` | Pass | [BB-59_not_found_404.png](screenshots/BB-59_not_found_404.png) |
 
 ---
 
@@ -169,7 +172,7 @@ Seluruh temuan kritis dan fungsional dari review QA fase awal (`CR-01` s/d `CR-1
 
 ---
 
-## 5. Lampiran Visual — Galeri Tangkapan Layar Pengujian Black-Box (43 Gambar Aktual)
+## 5. Lampiran Visual — Galeri Tangkapan Layar Pengujian Black-Box (47 Gambar Aktual)
 
 Seluruh tangkapan layar di bawah ini dihasilkan secara otomatis oleh skrip [`scripts/blackbox/run-blackbox.mjs`](../scripts/blackbox/run-blackbox.mjs) menggunakan Chromium *headless* terhadap sistem yang berjalan pada `v1.0.2`.
 
@@ -323,3 +326,19 @@ Seluruh tangkapan layar di bawah ini dihasilkan secara otomatis oleh skrip [`scr
 
 #### BB-52 — Ekspor Laporan Transaksi Global Format `.csv`
 ![BB-52 Admin Transactions CSV](screenshots/BB-52_admin_transactions_csv.png)
+
+---
+
+### 5.7. Revisi Privasi, Retensi 7 Hari, Dokumen Legal, & Halaman 404 (`BB-57` s/d `BB-59`)
+
+#### BB-57 — Halaman Riwayat dengan Disclaimer Privasi, Timer Retensi, Auto-Cleanup >7 Hari & Pratinjau Markdown Rapi
+![BB-57 History Retention & Markdown](screenshots/BB-57_history_retention_markdown.png)
+
+#### BB-58 (A) — Halaman Kebijakan Privasi (`/privasi`)
+![BB-58 Privacy Policy](screenshots/BB-58_privacy_policy.png)
+
+#### BB-58 (B) — Halaman Ketentuan Layanan (`/ketentuan`)
+![BB-58 Terms of Service](screenshots/BB-58_terms_of_service.png)
+
+#### BB-59 — Halaman Fallback 404 Not Found (`/halaman-tidak-ditemukan-404`)
+![BB-59 Not Found 404](screenshots/BB-59_not_found_404.png)

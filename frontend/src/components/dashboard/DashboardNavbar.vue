@@ -2,7 +2,11 @@
   <header class="border-b border-slate-800/80 bg-slate-900/80 backdrop-blur-md sticky top-0 z-50">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
       <!-- 1. Logo & Brand -->
-      <RouterLink to="/dashboard" class="flex items-center gap-2 shrink-0 group">
+      <RouterLink
+        to="/"
+        class="flex items-center gap-2 shrink-0 group cursor-pointer"
+        title="Kembali ke Beranda"
+      >
         <img
           src="/logo.png"
           alt="SimpulKata Logo"

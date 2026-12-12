@@ -75,6 +75,19 @@
                 <span>{{ formatDateTime(transcriptItem.created_at) }}</span>
                 <span>&bull;</span>
                 <span class="font-mono">⏱️ {{ formatDuration(transcriptItem.duration_seconds || 0) }}</span>
+                <template v-if="headerRetentionInfo">
+                  <span>&bull;</span>
+                  <span
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border"
+                    :class="
+                      headerRetentionInfo.isUrgent
+                        ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                        : 'bg-indigo-500/10 text-indigo-300 border-indigo-500/25'
+                    "
+                  >
+                    ⏳ {{ headerRetentionInfo.isExpired ? 'Segera dihapus otomatis' : `Tersisa ${headerRetentionInfo.label} sebelum dihapus` }}
+                  </span>
+                </template>
               </div>
             </div>
           </div>
@@ -107,6 +120,8 @@
         :raw-text="transcriptItem.raw_text || ''"
         :summary-text="transcriptItem.summary_text || ''"
         :duration-seconds="transcriptItem.duration_seconds"
+        :created-at="transcriptItem.created_at"
+        :retention-days="retentionDays"
       />
     </div>
 
@@ -159,21 +174,29 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AudioResultCard from '../components/dashboard/AudioResultCard.vue';
 import audioModel from '../models/audioModel';
-import { formatDuration } from '../utils';
+import { formatDuration, getRetentionCountdown, DEFAULT_RETENTION_DAYS } from '../utils';
 import type { TranscriptItem } from '../types';
 
 const route = useRoute();
 const router = useRouter();
 
 const transcriptItem = ref<TranscriptItem | null>(null);
+const retentionDays = ref<number>(DEFAULT_RETENTION_DAYS);
+const nowMs = ref<number>(Date.now());
+let retentionTimer: ReturnType<typeof setInterval> | null = null;
 const isLoading = ref<boolean>(true);
 const errorMessage = ref<string>('');
 const showDeleteModal = ref<boolean>(false);
 const isDeleting = ref<boolean>(false);
+
+const headerRetentionInfo = computed(() => {
+  if (!transcriptItem.value || transcriptItem.value.status === 'processing') return null;
+  return getRetentionCountdown(transcriptItem.value.created_at, retentionDays.value, nowMs.value);
+});
 
 async function loadTranscriptDetail() {
   const id = route.params.id as string;
@@ -190,6 +213,9 @@ async function loadTranscriptDetail() {
     const res = await audioModel.getTranscriptStatus(id);
     if (res?.data) {
       transcriptItem.value = res.data;
+      if (typeof res.retentionDays === 'number') {
+        retentionDays.value = res.retentionDays;
+      }
     } else {
       errorMessage.value = 'Data transkrip tidak ditemukan.';
     }
@@ -267,7 +293,17 @@ watch(
 );
 
 onMounted(() => {
+  retentionTimer = setInterval(() => {
+    nowMs.value = Date.now();
+  }, 60 * 1000);
   loadTranscriptDetail();
+});
+
+onUnmounted(() => {
+  if (retentionTimer) {
+    clearInterval(retentionTimer);
+    retentionTimer = null;
+  }
 });
 </script>
 

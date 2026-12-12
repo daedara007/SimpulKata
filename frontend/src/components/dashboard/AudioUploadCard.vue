@@ -186,10 +186,16 @@
           </p>
         </div>
 
-        <!-- Banner Panduan Layar Aktif Mobile -->
+        <!-- Banner Panduan Layar Aktif -->
         <div class="max-w-md mx-auto p-2.5 rounded-xl bg-slate-900/80 border border-slate-700/60 flex items-center justify-center gap-2 text-[11px] text-slate-300">
           <span class="text-amber-400 shrink-0">💡</span>
-          <span>Layar HP dijaga tetap aktif otomatis. Jangan kunci layar atau beralih aplikasi agar rekaman tidak terhenti.</span>
+          <span>
+            {{
+              isMobileDevice
+                ? 'Layar HP dijaga tetap aktif otomatis. Jangan kunci layar atau beralih aplikasi agar rekaman tidak terhenti.'
+                : 'Layar perangkat dijaga tetap aktif otomatis. Mohon tidak menutup tab atau membiarkan perangkat sleep agar rekaman tidak terhenti.'
+            }}
+          </span>
         </div>
 
         <div>
@@ -356,8 +362,14 @@
           </span>
         </div>
         <div class="p-2 rounded-xl bg-slate-800/60 border border-slate-700/50 flex items-center gap-2 text-[11px] text-slate-300">
-          <span class="text-indigo-400 shrink-0">📱</span>
-          <span>Layar HP dijaga tetap aktif. Mohon tidak menutup peramban atau berpindah aplikasi hingga proses selesai.</span>
+          <span class="text-indigo-400 shrink-0">{{ isMobileDevice ? '📱' : '🖥️' }}</span>
+          <span>
+            {{
+              isMobileDevice
+                ? 'Layar HP dijaga tetap aktif. Mohon tidak menutup peramban atau berpindah aplikasi hingga proses selesai.'
+                : 'Layar perangkat dijaga tetap aktif. Mohon tidak menutup tab atau peramban hingga proses unggahan selesai.'
+            }}
+          </span>
         </div>
       </div>
 
@@ -453,6 +465,9 @@ const emit = defineEmits<{
 
 // Mode Input: 'upload' (UC-07) atau 'record' (UC-08)
 const inputMode = ref<'upload' | 'record'>('upload');
+const isMobileDevice =
+  typeof navigator !== 'undefined' &&
+  /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 
 function setInputMode(mode: 'upload' | 'record') {
   if (isRecording.value || props.isLoading || mode === inputMode.value) return;

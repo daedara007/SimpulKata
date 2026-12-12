@@ -54,6 +54,8 @@
       :summary-text="summaryText"
       :duration-seconds="meta.durationSeconds"
       :user-balance="currentUser?.balance"
+      :created-at="createdAt"
+      :retention-days="retentionDays"
     />
   </div>
 </template>
@@ -84,6 +86,8 @@ const {
   transcriptId,
   rawText,
   summaryText,
+  createdAt,
+  retentionDays,
   meta,
   errorMessage,
   validateAndSetFile,

@@ -1,10 +1,10 @@
 # 🔬 Dokumen Pengujian Perangkat Lunak — White-Box Testing
 
 **Proyek**: SimpulKata (Platform Transkripsi Audio & Rangkuman AI)  
-**Versi Aplikasi**: `v1.0.2`  
+**Versi Aplikasi**: `v1.1.0`  
 **Mata Kuliah**: Implementasi dan Pengujian Perangkat Lunak (IPPL)  
 **Pengembang / Penguji**: Kevin Jonathan Wijaya (NIM: 11241040)  
-**Tanggal Pengujian**: 8 Desember 2026  
+**Tanggal Pengujian**: 13 Desember 2026  
 **Framework Uji Otomatis**: `Vitest v5.1.2` + `@vitest/coverage-v8` (`npm --prefix backend run test:coverage`)  
 **Lampiran Output Verbatim**: [referensi/TESTING_WHITEBOX_OUTPUT.md](./TESTING_WHITEBOX_OUTPUT.md)
 
@@ -19,7 +19,7 @@ Pengujian **White-Box** dilakukan dengan meninjau langsung struktur logika inter
    $$V(G) = E - N + 2 \quad \text{atau} \quad V(G) = P + 1$$
    *(di mana $E$ = jumlah edge, $N$ = jumlah node, dan $P$ = jumlah predicate/titik percabangan).*
 3. ***Basis Path Testing***: Menyusun *Independent Paths* agar setiap cabang keputusan (`true` / `false`) minimal tereksekusi satu kali (*Branch Coverage*).
-4. ***Automated Unit Testing***: Mengeksekusi seluruh **60 kasus uji** secara otomatis melalui `backend/tests/*.test.ts`.
+4. ***Automated Unit Testing***: Mengeksekusi seluruh **67 kasus uji** secara otomatis melalui `backend/tests/*.test.ts` (8 berkas suite).
 
 ---
 
@@ -77,10 +77,10 @@ flowchart TD
 
 ---
 
-## 3. Analisis Modul 2: `audioController.processAudio`
+## 3. Analisis Modul 2: `audioController` (`processAudio`, `getHistory`, `getTranscriptStatus`)
 
-**Berkas Sumber**: [`backend/src/controllers/audioController.ts` (Baris 197–315)](file:///home/kevin007/proyek/ippl/simpulkata/backend/src/controllers/audioController.ts#L197-L315)  
-**Test Suite**: [`backend/tests/audioController.test.ts`](file:///home/kevin007/proyek/ippl/simpulkata/backend/tests/audioController.test.ts) (7 Test Cases)
+**Berkas Sumber**: [`backend/src/controllers/audioController.ts`](file:///home/kevin007/proyek/ippl/simpulkata/backend/src/controllers/audioController.ts)  
+**Test Suite**: [`backend/tests/audioController.test.ts`](file:///home/kevin007/proyek/ippl/simpulkata/backend/tests/audioController.test.ts) (9 Test Cases)
 
 ### 3.1 Control Flow Graph (CFG)
 
@@ -117,6 +117,8 @@ flowchart TD
 | `WB-AUD-05` | Path 5 | `user.balance = 0` | `402 INSUFFICIENT_QUOTA` | `402 INSUFFICIENT_QUOTA` | **Pass** |
 | `WB-AUD-06` | Path 6 | `getAudioDuration() -> 0` | `400 INVALID_AUDIO_FILE` + file dihapus | `400 INVALID_AUDIO_FILE` + `safeUnlink` | **Pass** |
 | `WB-AUD-07` | Path 7 | `duration = 120`, `balance = 30`, `reserveBalance -> null` | `402 INSUFFICIENT_QUOTA`, AI tidak dipanggil | `402 INSUFFICIENT_QUOTA`, AI aman | **Pass** |
+| `WB-AUD-08` | `getHistory` | Pembersihan retensi dipanggil sebelum query riwayat | `deleteOlderThanDays(7)` + `200 OK` (`retentionDays: 7`) | `deleteOlderThanDays(7)` dipanggil, `200 OK` | **Pass** |
+| `WB-AUD-09` | `getTranscriptStatus` | Transkrip `completed` terhapus saat cek retensi on-demand | `deleteOlderThanDays(7)` + `404 NOT_FOUND` | `404 NOT_FOUND` dikembalikan | **Pass** |
 
 ---
 
@@ -247,23 +249,39 @@ flowchart TD
 
 ---
 
-## 9. Ringkasan Hasil Eksekusi & V8 Code Coverage (`Vitest`)
+## 9. Analisis Modul 8: `retentionService` (*Retensi Privasi & Cleanup Otomatis*)
 
-Hasil eksekusi perintah `npm --prefix backend run test:coverage` pada **8 Desember 2026**:
+**Berkas Sumber**: [`backend/src/services/retentionService.ts`](file:///home/kevin007/proyek/ippl/simpulkata/backend/src/services/retentionService.ts)  
+**Test Suite**: [`backend/tests/retentionService.test.ts`](file:///home/kevin007/proyek/ippl/simpulkata/backend/tests/retentionService.test.ts) (5 Test Cases)
+
+| ID | Fungsi & Cabang Logika | Input / Kondisi Mock | Expected Result | Actual Result | Status |
+|---|---|---|---|---|---|
+| `WB-RET-01` | `getTranscriptRetentionDays` | Env kosong atau non-numerik (`'abc'`) | Mengembalikan default `7` hari | `7` | **Pass** |
+| `WB-RET-02` | `getTranscriptRetentionDays` | `TRANSCRIPT_RETENTION_DAYS='14'` | Mengembalikan `14` | `14` | **Pass** |
+| `WB-RET-03` | `runTranscriptRetentionCleanup` | `TRANSCRIPT_RETENTION_DAYS='0'` (`<= 0`) | Return `0`, `deleteOlderThanDays` tidak dipanggil | `0`, DB tidak disentuh | **Pass** |
+| `WB-RET-04` | `runTranscriptRetentionCleanup` | `deleteOlderThanDays -> 3` | Return `3`, catat log `SYSTEM` via `logService` | `3`, log tercatat | **Pass** |
+| `WB-RET-05` | `runTranscriptRetentionCleanup` | `deleteOlderThanDays` melempar `Error` DB | Return `0` aman, catat `logger.warn` | `0`, exception tertangkap aman | **Pass** |
+
+---
+
+## 10. Ringkasan Hasil Eksekusi & V8 Code Coverage (`Vitest`)
+
+Hasil eksekusi perintah `npm --prefix backend run test:coverage` pada **13 Desember 2026**:
 
 ```text
- Test Files  7 passed (7)
-      Tests  60 passed (60)
-   Duration  4.77s
+ Test Files  8 passed (8)
+      Tests  67 passed (67)
+   Duration  4.74s
 ```
 
 | Test Suite | Jumlah Test | Lulus | Gagal | Target Modul |
 |---|---:|---:|---:|---|
 | `tests/authController.test.ts` | 16 | 16 | 0 | `authController.ts` (`login`, `register`, `refreshSession`) |
 | `tests/adminController.test.ts` | 9 | 9 | 0 | `adminController.ts` (`addUserQuota`, `updateUserStatus`, `getUserQuotaMutations`) |
-| `tests/audioController.test.ts` | 7 | 7 | 0 | `audioController.ts` (`processAudio`) |
+| `tests/audioController.test.ts` | 9 | 9 | 0 | `audioController.ts` (`processAudio`, `getHistory`, `getTranscriptStatus`) |
 | `tests/userController.test.ts` | 9 | 9 | 0 | `userController.ts` (`changePassword`, `getQuotaMutations`, `verifyEmailChange`) |
 | `tests/aiService.test.ts` | 7 | 7 | 0 | `aiService.ts` (`cleanWhisperTranscript`, `removeRepetitiveLoops`) |
 | `tests/uploadController.test.ts` | 6 | 6 | 0 | `uploadController.ts` (`initUpload`) |
 | `tests/paymentService.test.ts` | 6 | 6 | 0 | `paymentService.ts` (`verifySignature`, `processWebhook`) |
-| **Total** | **60** | **60** | **0** | **100% Lulus** |
+| `tests/retentionService.test.ts` | 5 | 5 | 0 | `retentionService.ts` (`getTranscriptRetentionDays`, `runTranscriptRetentionCleanup`) |
+| **Total** | **67** | **67** | **0** | **100% Lulus** |

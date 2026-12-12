@@ -47,6 +47,20 @@
       </div>
     </div>
 
+    <!-- Disclaimer Kebijakan Privasi & Retensi Otomatis -->
+    <div
+      v-if="retentionDays > 0"
+      class="flex items-start gap-3 p-3.5 rounded-2xl bg-indigo-500/5 border border-indigo-500/20 text-xs text-slate-300"
+    >
+      <svg class="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+      </svg>
+      <p class="leading-relaxed">
+        <strong class="text-white">Privasi &amp; Retensi Data:</strong> Berkas audio asli langsung dihapus setelah selesai diproses. Demi menjaga privasi, hasil transkrip dan rangkuman akan
+        <strong class="text-indigo-300">dihapus otomatis setelah {{ retentionDays }} hari</strong>. Unduh atau salin hasil penting sebelum batas waktu berakhir.
+      </p>
+    </div>
+
     <!-- Toolbar: Filter Status & Pencarian -->
     <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 rounded-2xl bg-slate-900/60 border border-slate-800 shadow-sm backdrop-blur-sm">
       <!-- Filter Segmented Tabs -->
@@ -252,22 +266,44 @@
           </div>
         </div>
 
-        <!-- Baris Tengah: Cuplikan Rangkuman Teks -->
-        <div v-if="item.summary_text" class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 text-xs text-slate-300 leading-relaxed font-sans line-clamp-2">
-          {{ cleanSnippet(item.summary_text) }}
+        <!-- Baris Tengah: Cuplikan Rangkuman Teks (Markdown Ter-render & Terbatas) -->
+        <div
+          v-if="item.summary_text"
+          class="relative p-3.5 rounded-xl bg-slate-950/60 border border-slate-800/80 text-xs text-slate-300 leading-relaxed font-sans max-h-24 overflow-hidden"
+        >
+          <div
+            class="history-summary-markdown"
+            v-html="renderSummaryPreview(item.summary_text)"
+          ></div>
+          <div class="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-slate-950/95 via-slate-950/60 to-transparent"></div>
         </div>
-        <div v-else-if="item.raw_text && item.status !== 'completed'" class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 text-xs text-slate-400 italic line-clamp-2">
-          {{ item.raw_text }}
+        <div v-else-if="item.raw_text && item.status !== 'completed'" class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 text-xs text-slate-400 italic">
+          <p class="line-clamp-2">{{ item.raw_text }}</p>
         </div>
 
-        <!-- Baris Bawah: Statistik (Durasi & Jumlah Kata) -->
-        <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-800/60 text-[11px] text-slate-400">
-          <span class="flex items-center gap-1 font-mono">
-            ⏱️ Durasi: {{ formatDuration(item.duration_seconds || 0) }}
-          </span>
-          <span>&bull;</span>
-          <span class="flex items-center gap-1">
-            📄 {{ countWords(item.raw_text) }} kata
+        <!-- Baris Bawah: Statistik (Durasi, Jumlah Kata & Timer Retensi) -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/60 text-[11px] text-slate-400">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="flex items-center gap-1 font-mono">
+              ⏱️ Durasi: {{ formatDuration(item.duration_seconds || 0) }}
+            </span>
+            <span>&bull;</span>
+            <span class="flex items-center gap-1">
+              📄 {{ countWords(item.raw_text) }} kata
+            </span>
+          </div>
+
+          <span
+            v-if="getItemRetention(item)"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border"
+            :class="
+              getItemRetention(item)?.isUrgent
+                ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                : 'bg-slate-800/80 text-slate-300 border-slate-700/80'
+            "
+            :title="`Dihapus otomatis dalam ${getItemRetention(item)?.label}`"
+          >
+            ⏳ {{ getItemRetention(item)?.isExpired ? 'Segera dihapus otomatis' : `Tersisa ${getItemRetention(item)?.label} sebelum dihapus` }}
           </span>
         </div>
       </div>
@@ -351,11 +387,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useHistoryController } from '../controllers/historyController';
 import useCurrentUser from '../composables/useCurrentUser';
-import { formatDuration } from '../utils';
+import { formatDuration, getRetentionCountdown, sanitizeAndRenderMarkdown } from '../utils';
 import type { TranscriptItem } from '../types';
 
 const router = useRouter();
@@ -370,6 +406,7 @@ const {
   isLoadingHistory,
   historyError,
   statusFilter,
+  retentionDays,
   setStatusFilter,
   fetchHistory,
   deleteHistoryItem,
@@ -380,6 +417,14 @@ const copiedId = ref<string>('');
 const itemToDelete = ref<TranscriptItem | null>(null);
 const isDeleting = ref<boolean>(false);
 const deleteErrorMessage = ref<string>('');
+const nowMs = ref<number>(Date.now());
+const refreshedExpiredIds = new Set<string>();
+let retentionTimer: ReturnType<typeof setInterval> | null = null;
+
+function getItemRetention(item: TranscriptItem) {
+  if (item.status === 'processing') return null;
+  return getRetentionCountdown(item.created_at, retentionDays.value, nowMs.value);
+}
 
 // Filter daftar riwayat berdasarkan kata kunci nama berkas
 const filteredHistoryList = computed(() => {
@@ -408,13 +453,8 @@ async function copyText(text: string, id: string) {
   }
 }
 
-function cleanSnippet(summary: string): string {
-  return summary
-    .replace(/^#+\s+/gm, '')
-    .replace(/\*\*/g, '')
-    .replace(/^[-*]\s+/gm, '')
-    .replace(/\n+/g, ' ')
-    .trim();
+function renderSummaryPreview(summary: string): string {
+  return sanitizeAndRenderMarkdown(summary);
 }
 
 function countWords(text: string | null | undefined): string {
@@ -494,8 +534,93 @@ async function executeDelete() {
 }
 
 onMounted(async () => {
+  retentionTimer = setInterval(async () => {
+    nowMs.value = Date.now();
+    const newlyExpired = historyList.value.filter(
+      (item) => getItemRetention(item)?.isExpired && !refreshedExpiredIds.has(item.id)
+    );
+    if (newlyExpired.length > 0 && !isLoadingHistory.value) {
+      newlyExpired.forEach((item) => refreshedExpiredIds.add(item.id));
+      await fetchHistory(currentPage.value);
+      setHistoryCount(allTotalRecords.value);
+    }
+  }, 60 * 1000);
   await fetchHistory(1);
   setHistoryCount(totalRecords.value);
 });
+
+onUnmounted(() => {
+  if (retentionTimer) {
+    clearInterval(retentionTimer);
+    retentionTimer = null;
+  }
+});
 </script>
+
+<style scoped>
+:deep(.history-summary-markdown h1),
+:deep(.history-summary-markdown h2),
+:deep(.history-summary-markdown h3),
+:deep(.history-summary-markdown h4) {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #f8fafc;
+  margin: 0 0 0.25rem 0;
+}
+
+:deep(.history-summary-markdown h1:not(:first-child)),
+:deep(.history-summary-markdown h2:not(:first-child)),
+:deep(.history-summary-markdown h3:not(:first-child)),
+:deep(.history-summary-markdown h4:not(:first-child)) {
+  margin-top: 0.5rem;
+}
+
+:deep(.history-summary-markdown p) {
+  margin: 0 0 0.35rem 0;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+
+:deep(.history-summary-markdown p:last-child) {
+  margin-bottom: 0;
+}
+
+:deep(.history-summary-markdown strong),
+:deep(.history-summary-markdown b) {
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+:deep(.history-summary-markdown em),
+:deep(.history-summary-markdown i) {
+  font-style: italic;
+  color: #e2e8f0;
+}
+
+:deep(.history-summary-markdown ul),
+:deep(.history-summary-markdown ol) {
+  margin: 0.25rem 0;
+  padding-left: 1.1rem;
+}
+
+:deep(.history-summary-markdown ul) {
+  list-style-type: disc;
+}
+
+:deep(.history-summary-markdown ol) {
+  list-style-type: decimal;
+}
+
+:deep(.history-summary-markdown li) {
+  margin-bottom: 0.15rem;
+}
+
+:deep(.history-summary-markdown code) {
+  background: rgba(99, 102, 241, 0.15);
+  color: #c7d2fe;
+  padding: 0.05rem 0.25rem;
+  border-radius: 0.25rem;
+  font-size: 0.7rem;
+}
+</style>
 

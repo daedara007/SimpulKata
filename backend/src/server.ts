@@ -30,6 +30,11 @@ import adminRoutes from './routes/admin';
 import orderRoutes from './routes/payment';
 import { paymentController } from './controllers/paymentController';
 import { logService } from './services/logService';
+import {
+  getTranscriptRetentionDays,
+  runTranscriptRetentionCleanup,
+  startRetentionScheduler,
+} from './services/retentionService';
 
 const fastify = Fastify({
   logger: {
@@ -124,9 +129,10 @@ const healthHandler = async () => {
   return {
     status: 'ok',
     service: 'SimpulKata Backend',
-    version: '1.0.2',
+    version: '1.1.0',
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development',
+    retentionDays: getTranscriptRetentionDays(),
   };
 };
 
@@ -301,6 +307,10 @@ const start = async () => {
     } catch (orderErr: any) {
       fastify.log.warn({ err: orderErr }, '[Startup] Gagal membersihkan pesanan pending kedaluwarsa');
     }
+
+    // Pembersihan otomatis transkrip lama demi privasi pengguna (TRANSCRIPT_RETENTION_DAYS)
+    await runTranscriptRetentionCleanup(fastify.log);
+    startRetentionScheduler(fastify.log);
 
     // Jalankan server
     await fastify.listen({ port: PORT, host: HOST });

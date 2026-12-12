@@ -201,6 +201,23 @@ export class TranscriptModel {
     );
     return res.rows[0] || null;
   }
+
+  /**
+   * Menghapus transkrip selesai/gagal yang lebih lama dari N hari demi privasi pengguna
+   */
+  async deleteOlderThanDays(days: number): Promise<number> {
+    if (!Number.isFinite(days) || days <= 0) {
+      return 0;
+    }
+
+    const res = await db.query(
+      `DELETE FROM transcripts
+       WHERE status IN ('completed', 'failed')
+         AND created_at < NOW() - ($1 * INTERVAL '1 day')`,
+      [days]
+    );
+    return res.rowCount ?? 0;
+  }
 }
 
 export const transcriptModel = new TranscriptModel();

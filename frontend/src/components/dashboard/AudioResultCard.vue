@@ -151,17 +151,38 @@
           </div>
         </div>
       </div>
+
+      <!-- 4. Disclaimer Privasi, Akurasi AI & Timer Retensi -->
+      <div class="px-6 py-3.5 bg-slate-950/70 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[11px] text-slate-400">
+        <p class="leading-relaxed">
+          🔒 <strong class="text-slate-300">Privasi &amp; Akurasi AI:</strong> Berkas audio asli telah dihapus dari server. Harap tinjau ulang hasil transkripsi &amp; rangkuman AI sebelum digunakan untuk keperluan resmi.
+        </p>
+        <span
+          v-if="retentionInfo"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-medium shrink-0 self-start sm:self-auto"
+          :class="
+            retentionInfo.isUrgent
+              ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+              : 'bg-indigo-500/10 text-indigo-300 border-indigo-500/25'
+          "
+        >
+          <span>⏳</span>
+          <span>{{ retentionInfo.isExpired ? retentionInfo.label : `Dihapus otomatis dalam ${retentionInfo.label}` }}</span>
+        </span>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import {
   formatDuration,
   countWords,
   copyToClipboard,
   sanitizeAndRenderMarkdown,
+  getRetentionCountdown,
+  DEFAULT_RETENTION_DAYS,
 } from '../../utils';
 
 const props = defineProps<{
@@ -169,11 +190,33 @@ const props = defineProps<{
   summaryText: string;
   durationSeconds?: number;
   userBalance?: number;
+  createdAt?: string;
+  retentionDays?: number;
 }>();
 
 // Tab Aktif: 'summary' (default) atau 'transcript'
 const activeTab = ref<'summary' | 'transcript'>('summary');
 const copiedActive = ref<boolean>(false);
+const nowMs = ref<number>(Date.now());
+let timerInterval: ReturnType<typeof setInterval> | null = null;
+
+onMounted(() => {
+  timerInterval = setInterval(() => {
+    nowMs.value = Date.now();
+  }, 60 * 1000);
+});
+
+onUnmounted(() => {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+});
+
+const retentionInfo = computed(() => {
+  const days = props.retentionDays ?? DEFAULT_RETENTION_DAYS;
+  return getRetentionCountdown(props.createdAt || new Date().toISOString(), days, nowMs.value);
+});
 
 const renderedSummary = computed(() => {
   return sanitizeAndRenderMarkdown(props.summaryText);

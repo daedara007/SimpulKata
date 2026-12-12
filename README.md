@@ -116,10 +116,15 @@ simpulkata/
 │   ├── package.json
 │   └── vite.config.js
 ├── referensi/
-│   ├── SRS.md               # Software Requirements Specification (SRS)
+│   ├── README.md            # Indeks seluruh artefak & dokumen IPPL
+│   ├── docs/                # Dokumen Word (.docx) SRS, SDD, Laporan Pengujian, & Excel Test Case
+│   ├── SRS.md               # Software Requirements Specification (UC-01 s/d UC-21)
 │   ├── SDD.md               # Software Design Description (SDD)
 │   ├── erd.puml             # Diagram Entity Relationship (ERD)
-│   └── Sequence/            # Diagram sequence PlantUML alur use-case (SD-01 s/d SD-14)
+│   ├── activity/            # Activity Diagram Draw.io
+│   ├── Sequence/            # Diagram sequence PlantUML alur use-case (SD-01 s/d SD-21)
+│   ├── screenshots/         # Tangkapan layar bukti Black-Box Puppeteer
+│   └── TESTING_*.md         # Laporan Black-Box & White-Box Testing
 ├── docker-compose.yml       # Konfigurasi multi-container Docker
 ├── .gitignore
 └── README.md
@@ -327,10 +332,11 @@ Semua rute API utama diawali dengan `/api` (kecuali root healthcheck). Endpoint 
 ## 📖 Dokumentasi Rekayasa Perangkat Lunak
 
 Dokumentasi lengkap pengembangan sistem ini tersedia di dalam direktori [`referensi/`](referensi/):
-- **SRS (Software Requirements Specification)**: [`referensi/SRS.md`](referensi/SRS.md) — Mencakup kebutuhan fungsional (UC-01 s/d UC-14), non-fungsional, dan use case diagram.
+- **SRS (Software Requirements Specification)**: [`referensi/SRS.md`](referensi/SRS.md) — Mencakup kebutuhan fungsional (`UC-01` s/d `UC-21`), non-fungsional (`NFR-01` s/d `NFR-09`), dan use case diagram.
 - **SDD (Software Design Description)**: [`referensi/SDD.md`](referensi/SDD.md) — Desain arsitektur perangkat lunak, diagram kelas, dan rancangan antarmuka.
-- **Sequence Diagrams**: [`referensi/Sequence/`](referensi/Sequence/) — Diagram sekuens alur kerja sistem dalam format PlantUML (misal: `SD-09_memproses_audio_menjadi_transkrip.puml`, `SD-11_Melihat_riwayat_transkrip_audio.puml`).
+- **Sequence Diagrams**: [`referensi/Sequence/`](referensi/Sequence/) — 21 diagram sekuens alur kerja sistem dalam format PlantUML (`SD-01` s/d `SD-21`).
 - **Entity Relationship Diagram (ERD)**: [`referensi/erd.puml`](referensi/erd.puml).
+- **Dokumen & Laporan Pengujian**: [`referensi/README.md`](referensi/README.md).
 
 ---
 

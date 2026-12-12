@@ -7,6 +7,28 @@ dan mengikuti prinsip [Semantic Versioning (SemVer)](https://semver.org/spec/v2.
 
 ---
 
+## [1.1.0] - 2026-12-13 - Retensi Privasi Otomatis, Halaman Legal, & Peningkatan UX
+
+### Added
+- **Layanan Retensi Privasi Transkrip (`backend/src/services/retentionService.ts`)**:
+  - Menambahkan penghapusan otomatis transkrip berstatus `'completed'` / `'failed'` yang melewati batas `TRANSCRIPT_RETENTION_DAYS` (bawaan `7` hari di `.env` / `.env.example`).
+  - Berjalan saat server startup, secara periodik setiap **5 menit**, serta secara *on-demand* saat `GET /api/history` dan `GET /api/transcripts/:id` dipanggil agar data kedaluwarsa langsung dibersihkan seketika.
+  - Mengekspos `retentionDays` pada `/api/health`, `/api/history`, dan `/api/transcripts/:id`.
+- **Disclaimer Privasi & Timer Hitung Mundur (`frontend/src/utils/retention.ts`, `HistoryView.vue`, `TranscriptDetailView.vue`, `AudioResultCard.vue`)**:
+  - Menampilkan banner kebijakan retensi dan badge hitung mundur live (*"Tersisa X hari Y jam sebelum dihapus"*), serta auto-refresh saat item di Riwayat menyentuh batas kedaluwarsa.
+- **Halaman Publik Legal & Fallback 404 (`PrivacyPolicyView.vue`, `TermsOfServiceView.vue`, `NotFoundView.vue`)**:
+  - Menambahkan halaman dokumen minimalis `/privasi` (Kebijakan Privasi) dan `/ketentuan` (Ketentuan Layanan) dengan nilai retensi dinamis dari `/api/health`, terhubung melalui footer dan form registrasi.
+  - Menambahkan halaman fallback `404` sederhana pada `/:pathMatch(.*)*` dengan tombol kembali ke Beranda.
+
+### Changed
+- **Pratinjau Markdown Ter-sanitasi di Riwayat (`HistoryView.vue`)**: Mengganti potongan teks mentah pada kartu riwayat dengan rendering HTML ter-sanitasi (`marked` + `DOMPurify`) dan batas tinggi bergradasi agar cetak miring (`*...*`), tebal, dan daftar poin tampil rapi.
+- **Pesan Wake Lock Adaptif (`AudioUploadCard.vue`)**: Menyesuaikan teks peringatan *Screen Wake Lock* agar menampilkan istilah perangkat desktop/mobile secara adaptif.
+- **Navigasi & Ketahanan Layanan (`DashboardNavbar.vue`, `Home.vue`, `docker-compose.yml`)**: Mengarahkan logo Dashboard ke `/`, mengganti `overflow-x-hidden` ke `overflow-x-clip` di `Home.vue` agar navbar `sticky top-0` mengikuti scroll, serta menambahkan `restart: unless-stopped` dan healthcheck Postgres pada `docker-compose.yml`.
+- **Pembaruan Dokumentasi & Suite Pengujian (`v1.1.0`)**:
+  - Memperbarui White-Box suite menjadi **8 berkas / 67 kasus uji** (`retentionService.test.ts` + 2 test retensi `audioController.test.ts`), Black-Box menjadi **59 skenario** (**55/55 Puppeteer** + **47 screenshot**), serta menyinkronkan `SRS.md`, `SDD.md`, `SD-11`, `AD-11`, `Test Case Simpulkata.xlsx`, dan berkas `.docx` di `referensi/docs/`.
+
+---
+
 ## [1.0.2] - 2026-12-06 - Rilis Stabil (Production Environment & Perbaikan UI Unggah/Riwayat)
 
 ### Changed

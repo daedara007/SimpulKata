@@ -20,6 +20,7 @@ import { pipeline } from 'stream/promises';
 import { userModel, transcriptModel, quotaMutationModel, formatDurationDisplay } from '../models';
 import aiService from '../services/aiService';
 import { logService } from '../services/logService';
+import { getTranscriptRetentionDays, runTranscriptRetentionCleanup } from '../services/retentionService';
 
 // Daftar ekstensi audio yang didukung (sesuai SRS UC-07 & UC-08)
 const ALLOWED_EXTENSIONS = new Set(['.mp3', '.wav', '.m4a', '.webm', '.ogg']);
@@ -494,7 +495,20 @@ export class AudioController {
         });
       }
 
-      const row = await transcriptModel.findByIdAndUserId(id, userId);
+      const retentionDays = getTranscriptRetentionDays();
+      let row = await transcriptModel.findByIdAndUserId(id, userId);
+
+      if (
+        row &&
+        retentionDays > 0 &&
+        (row.status === 'completed' || row.status === 'failed')
+      ) {
+        const deleted = await runTranscriptRetentionCleanup();
+        if (deleted > 0) {
+          row = await transcriptModel.findByIdAndUserId(id, userId);
+        }
+      }
+
       if (!row) {
         return reply.status(404).send({
           status: 'error',
@@ -509,6 +523,7 @@ export class AudioController {
 
       return reply.status(200).send({
         status: 'success',
+        retentionDays,
         data: {
           ...row,
           word_count: wordCount,
@@ -565,6 +580,9 @@ export class AudioController {
         });
       }
 
+      // Bersihkan transkrip yang telah melewati batas retensi sebelum membaca daftar riwayat
+      await runTranscriptRetentionCleanup();
+
       // 3. Hitung total records pengguna via TranscriptModel
       const totalRecords = await transcriptModel.countHistory({ userId, status: filterStatus });
 
@@ -579,6 +597,7 @@ export class AudioController {
       // 5. Kembalikan data dan total records (SD-11 langkah 6)
       return reply.status(200).send({
         status: 'success',
+        retentionDays: getTranscriptRetentionDays(),
         data: historyData,
         totalRecords,
         page,

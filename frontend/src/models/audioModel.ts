@@ -179,10 +179,14 @@ export const audioModel = {
   /**
    * Mengambil status terkini transkrip berdasarkan ID (untuk polling)
    */
-  async getTranscriptStatus(transcriptId: string): Promise<{ status: string; data: TranscriptItem }> {
-    const response = await apiClient.get<{ status: string; data: TranscriptItem }>(
-      `/api/transcripts/${transcriptId}`
-    );
+  async getTranscriptStatus(
+    transcriptId: string
+  ): Promise<{ status: string; retentionDays?: number; data: TranscriptItem }> {
+    const response = await apiClient.get<{
+      status: string;
+      retentionDays?: number;
+      data: TranscriptItem;
+    }>(`/api/transcripts/${transcriptId}`);
     return response.data;
   },
 

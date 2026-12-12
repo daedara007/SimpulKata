@@ -9,6 +9,7 @@ actor "Pengguna Reguler" as user
 participant ":HistoryView" as view
 participant ":TranscriptDetailView" as detail
 participant ":AudioController" as ctrl
+participant ":RetentionService" as ret
 participant ":TabelTranscripts" as dbTrans
 
 '' --- AWAL INTERAKSI: AKTIVASI AKTOR ---
@@ -20,47 +21,72 @@ view -> ctrl : 2. GET /api/history?page=1&limit=20&status=all
 activate ctrl
 
 ctrl -> ctrl : 3. sanitasiPageDanLimit(Number.isFinite -> fallback 1)
-ctrl -> dbTrans : 4. findHistoryByUserId(userId, filterStatus, limit, offset)
+ctrl -> ret : 4. runTranscriptRetentionCleanup()
+activate ret
+ret -> dbTrans : 5. deleteOlderThanDays(retentionDays)
 activate dbTrans
-dbTrans -->> ctrl : 5. return(transcriptList, totalRecords)
+dbTrans -->> ret : 6. return(deletedCount)
+deactivate dbTrans
+ret -->> ctrl : 7. return(deletedCount)
+deactivate ret
+
+ctrl -> dbTrans : 8. findHistoryByUserId(userId, filterStatus, limit, offset)
+activate dbTrans
+dbTrans -->> ctrl : 9. return(transcriptList, totalRecords)
 deactivate dbTrans
 
-ctrl -->> view : 6. return(200 OK, historyData, totalRecords)
+ctrl -->> view : 10. return(200 OK, historyData, totalRecords, retentionDays)
 deactivate ctrl
 
-view -> view : 7. simpanAllTotalRecords(totalRecords saat filter='all')
+view -> view : 11. simpanAllTotalRecords() + marked/DOMPurify + getRetentionCountdown()
 
 alt Terdapat Data Riwayat (Normal Flow)
-    view -->> user : 8a. renderDaftarKartuRiwayat(badge 'Semua', Selesai/Gagal, pencarian)
+    view -->> user : 12a. renderDaftarKartuRiwayat(disclaimer privasi, pratinjau Markdown, timer retensi)
 
     opt Pengguna Memfilter Status 'Selesai' atau 'Gagal'
-        user -> view : 9a. klikTabFilterStatus('failed')
-        view -> ctrl : 10a. GET /api/history?page=1&limit=20&status=failed
+        user -> view : 13a. klikTabFilterStatus('failed')
+        view -> ctrl : 14a. GET /api/history?page=1&limit=20&status=failed
         activate ctrl
-        ctrl -->> view : 11a. return(filteredData, filteredTotal)
+        ctrl -->> view : 15a. return(filteredData, filteredTotal, retentionDays)
         deactivate ctrl
         alt filteredData Kosong
-            view -->> user : 12a. tampilkanEmptyStateKhususFilter('Belum ada riwayat berstatus Gagal')\n& pertahankan badge 'Semua'
+            view -->> user : 16a. tampilkanEmptyStateKhususFilter('Belum ada riwayat berstatus Gagal')\n& pertahankan badge 'Semua'
         else filteredData Ada
-            view -->> user : 12b. renderKartuTerfilter()
+            view -->> user : 16b. renderKartuTerfilter()
         end
     end
 
     opt Pengguna Mengklik Kartu Riwayat 'Selesai'
-        user -> view : 13. klikKartuTranskrip(transcriptId)
-        view -> detail : 14. navigasiKe('/transcripts/' + transcriptId)
+        user -> view : 17. klikKartuTranskrip(transcriptId)
+        view -> detail : 18. navigasiKe('/transcripts/' + transcriptId)
         activate detail
-        detail -> ctrl : 15. GET /api/transcripts/:id
+        detail -> ctrl : 19. GET /api/transcripts/:id
         activate ctrl
-        ctrl -->> detail : 16. return(raw_text, summary_text, duration_seconds)
+        ctrl -> dbTrans : 20. findByIdAndUserId(id, userId)
+        activate dbTrans
+        dbTrans -->> ctrl : 21. return(row)
+        deactivate dbTrans
+        opt status IN ('completed', 'failed')
+            ctrl -> ret : 22. runTranscriptRetentionCleanup()
+            activate ret
+            ret -> dbTrans : deleteOlderThanDays(retentionDays)
+            ret -->> ctrl : return(deletedCount)
+            deactivate ret
+        end
+        alt Transkrip Terhapus / Kedaluwarsa (> retentionDays)
+            ctrl -->> detail : 23a. return(404 NOT_FOUND)
+            detail -->> user : 24a. tampilkanPesan('Data Transkrip Tidak Ditemukan')
+        else Transkrip Valid
+            ctrl -->> detail : 23b. return(200 OK, raw_text, summary_text, duration_seconds, retentionDays)
+            detail -> detail : 24b. marked.parse() + DOMPurify.sanitize() + getRetentionCountdown()
+            detail -->> user : 25. tampilkanDokumenDetailMandiri(Disclaimer, Timer, Salin & Unduh TXT)
+        end
         deactivate ctrl
-        detail -> detail : 17. marked.parse() + DOMPurify.sanitize()
-        detail -->> user : 18. tampilkanDokumenDetailMandiri(Salin & Unduh TXT)
         deactivate detail
     end
 
 else else / Alternative: Total Riwayat User Memang 0
-    view -->> user : 8b. tampilkanEmptyState('Belum Ada Transkripsi')
+    view -->> user : 12b. tampilkanEmptyState('Belum Ada Transkripsi')
 end
 
 deactivate view
