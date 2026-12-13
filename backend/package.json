@@ -15,8 +15,8 @@
     "node": ">=20.0.0"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Kevin Jonathan Wijaya",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
     "@fastify/cors": "^11.3.1",

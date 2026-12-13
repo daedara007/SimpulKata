@@ -1,11 +1,13 @@
 # 🎙️ SimpulKata - Platform Transkripsi & Rangkuman AI
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Vue.js-3.x-4FC08D?style=for-the-badge&logo=vuedotjs&logoColor=white" alt="Vue 3" />
-  <img src="https://img.shields.io/badge/Fastify-4.x-000000?style=for-the-badge&logo=fastify&logoColor=white" alt="Fastify" />
+  <img src="https://img.shields.io/badge/Version-1.1.0-0EA5E9?style=for-the-badge" alt="Version 1.1.0" />
+  <img src="https://img.shields.io/badge/Vue.js-3.5-4FC08D?style=for-the-badge&logo=vuedotjs&logoColor=white" alt="Vue 3" />
+  <img src="https://img.shields.io/badge/Fastify-5.x-000000?style=for-the-badge&logo=fastify&logoColor=white" alt="Fastify 5" />
+  <img src="https://img.shields.io/badge/TypeScript-Strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/PostgreSQL-15-336791?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
-  <img src="https://img.shields.io/badge/Tailwind_CSS-3.x-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind CSS" />
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
+  <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License" />
 </p>
 
 > **SimpulKata** adalah platform web modern untuk transkripsi audio rapat, kuliah, dan wawancara menjadi teks lengkap secara otomatis, sekaligus menghasilkan intisari rangkuman terstruktur menggunakan kecerdasan buatan (*Artificial Intelligence*).
@@ -23,6 +25,7 @@
   - [Opsi 2: Menjalankan Secara Manual (Development Lokal)](#opsi-2-menjalankan-secara-manual-development-lokal)
 - [Konfigurasi Environment Variable](#-konfigurasi-environment-variable)
 - [Daftar Endpoint API](#-daftar-endpoint-api)
+- [Pengujian Perangkat Lunak](#-pengujian-perangkat-lunak)
 - [Dokumentasi Rekayasa Perangkat Lunak](#-dokumentasi-rekayasa-perangkat-lunak)
 - [Kontributor & Lisensi](#-kontributor--lisensi)
 
@@ -39,54 +42,57 @@ Dalam kegiatan perkuliahan, rapat kerja, dan wawancara penelitian, pencatatan ma
 
 ## ✨ Fitur Utama
 
-- 🔐 **Autentikasi & Keamanan Akun**:
-  - Pendaftaran akun baru (*Register*) dan masuk (*Login*) aman.
-  - Enkripsi password menggunakan **bcrypt**.
-  - Sesi berbasis **JSON Web Token (JWT)** untuk mengamankan seluruh endpoint data pengguna.
-- ⏱️ **Sistem Kuota Transparan & Adil**:
-  - Setiap pengguna baru mendapatkan kuota gratis sebesar **30 menit** (*1.800 detik*).
-  - Pengecekan durasi audio dilakukan sejak awal menggunakan metadata lokal (`music-metadata`).
-  - Pemotongan kuota dihitung per detik aktual, mencegah kegagalan proses di tengah jalan.
-- 🎙️ **Transkripsi Berkas Rekaman Audio**:
-  - Mendukung berkas format `.mp3`, `.wav`, dan `.m4a` dengan batas ukuran hingga **50MB**.
+- 🔐 **Autentikasi & Manajemen Akun Aman**:
+  - Pendaftaran akun dengan verifikasi **OTP 6-digit** via email ([Resend](https://resend.com/)) beserta proteksi *cooldown* pengiriman ulang.
+  - Fitur **Lupa/Reset Kata Sandi**, **Ubah Kata Sandi**, serta **Ubah Profil & Email** (dengan verifikasi OTP ke alamat email baru).
+  - Enkripsi password menggunakan **bcrypt** dan autentikasi **JWT + Refresh Token Rotation** berbasis tabel sesi.
+- ⏱️ **Sistem Kuota Transparan, Mutasi & Top-Up Midtrans**:
+  - Setiap pengguna terverifikasi memperoleh bonus kuota awal sebesar **30 menit** (*1.800 detik*).
+  - Pengecekan durasi audio dilakukan di awal secara lokal (`music-metadata`) sebelum memanggil API AI untuk melindungi kuota pengguna.
+  - Pemotongan kuota dihitung per detik aktual, lengkap dengan **Riwayat Mutasi Kuota (`CREDIT`/`DEBIT`)** dan isi ulang paket kuota melalui **Midtrans Snap + Webhook SHA-512**.
+- 🎙️ **Transkripsi Audio & Chunked Upload hingga 200MB**:
+  - Mendukung unggah berkas `.mp3`, `.wav`, dan `.m4a` serta rekaman suara langsung di peramban dengan batas ukuran hingga **200MB** (*chunked upload*).
   - Konversi dan optimalisasi format audio otomatis (*mono 16kHz*) menggunakan `ffmpeg`.
-  - Transkripsi akurat menggunakan model *State-of-the-Art* **OpenAI Whisper Large v3**.
+  - Transkripsi otomatis menggunakan model **OpenAI Whisper Large v3**.
 - 📝 **Rangkuman Cerdas Terstruktur**:
-  - Menghasilkan ringkasan intisari otomatis menggunakan model **Meta Llama 3.1 8B Instruct**.
-  - Output tersusun rapi: **Topik Utama**, **Poin Penting**, dan **Tindak Lanjut / Action Items**.
-- 📚 **Riwayat & Arsip Transkripsi**:
-  - Menyimpan seluruh transkrip dan rangkuman milik masing-masing pengguna.
-  - Pencarian dan filter riwayat secara instan.
-  - Fitur salin teks ke clipboard serta unduh transkrip/rangkuman dalam format berkas teks (`.txt`).
+  - Menghasilkan ringkasan intisari otomatis menggunakan model utama **Google Gemma 4 31B IT** dengan **fallback otomatis ke OpenRouter** (`nvidia/nemotron-3-ultra-550b-a55b:free`).
+  - Output tersusun rapi menjadi **Topik Utama**, **Poin-Poin Penting**, dan **Tindak Lanjut**, dirender aman dengan `marked` + `dompurify`.
+- 🛡️ **Privasi Data, Retensi Otomatis 7 Hari & Halaman Legal**:
+  - Berkas audio sementara otomatis dihapus dari disk server setelah pemrosesan selesai.
+  - Data transkrip di database otomatis dibersihkan setelah masa retensi (`TRANSCRIPT_RETENTION_DAYS`, default **7 hari**) via *scheduler* berkala & pembersihan *on-demand*, lengkap dengan *disclaimer* serta hitung mundur sisa waktu di halaman Riwayat & Detail Transkrip.
+  - Tersedia halaman publik **Kebijakan Privasi** (`/privasi`), **Ketentuan Layanan** (`/ketentuan`), serta halaman fallback **404**.
+- 🛠️ **Panel Administrator & Audit**:
+  - Manajemen pengguna (`ACTIVE`/`SUSPENDED`), penyesuaian kuota manual, inspeksi mutasi kuota dengan penyamaran privasi judul transkrip, monitoring **Log Sistem**, serta ringkasan **Transaksi Global** beserta ekspor laporan CSV.
 - 🎨 **Antarmuka Modern (Dark Mode)**:
-  - Landing Page publik interaktif dengan simulasi demo transkrip, showcase alur kerja, pilihan paket kuota, dan FAQ.
-  - Dashboard pengguna terpadu dengan status bar kuota real-time dan transisi halaman yang mulus.
+  - Landing Page publik responsif dengan *sticky navbar*, simulasi demo transkrip, alur kerja, katalog paket kuota, dan FAQ.
+  - Dashboard SPA Vue Router dengan kontrol riwayat, salin teks ke clipboard, serta unduh transkrip/rangkuman ke `.txt`.
 
 ---
 
 ## 🛠️ Arsitektur & Tech Stack
 
 ### Frontend
-- **Framework**: [Vue 3](https://vuejs.org/) (Composition API, `<script setup>`)
-- **Build Tool**: [Vite 8](https://vitejs.dev/)
+- **Framework**: [Vue 3.5](https://vuejs.org/) (Composition API, `<script setup lang="ts">`) + TypeScript
+- **Routing**: [Vue Router 4](https://router.vuejs.org/)
+- **Build Tool**: [Vite 8](https://vitejs.dev/) (dengan reverse proxy `/api` ke backend)
 - **Styling**: [Tailwind CSS 3](https://tailwindcss.com/)
-- **HTTP Client**: [Axios](https://axios-http.com/) dengan JWT Bearer Interceptors
+- **HTTP Client & Sanitizer**: [Axios](https://axios-http.com/) (JWT Bearer & Refresh Interceptor), [`marked`](https://marked.js.org/), [`dompurify`](https://github.com/cure53/DOMPurify)
 
 ### Backend
-- **Runtime**: [Node.js](https://nodejs.org/) (v20+)
-- **Framework Web**: [Fastify 4](https://fastify.dev/) (Performa tinggi & *low overhead*)
-- **Autentikasi**: `@fastify/jwt` & `bcrypt`
-- **File Upload**: `@fastify/multipart`
-- **Audio Processing**: `music-metadata` & `ffmpeg`
+- **Runtime & Bahasa**: [Node.js](https://nodejs.org/) (v20+) & **TypeScript** (`tsx` / `tsc`)
+- **Framework Web**: [Fastify 5](https://fastify.dev/) (`@fastify/cors`, `@fastify/jwt`, `@fastify/multipart`)
+- **Audio & Email & Payment**: `music-metadata`, `ffmpeg`, `bcrypt`, `resend`, Integrasi Midtrans Snap & Webhook SHA-512
 - **Database Client**: `pg` (Node-Postgres Connection Pool)
+- **Testing**: [Vitest](https://vitest.dev/) + `@vitest/coverage-v8`
 
 ### Database
 - **DBMS**: [PostgreSQL 15](https://www.postgresql.org/)
-- **Skema**: Tabel `users` (otentikasi & saldo kuota) dan tabel `transcripts` (riwayat transkrip & rangkuman).
+- **Skema**: Tabel `users`, `user_sessions`, `otp_requests`, `transcripts`, `system_logs`, `orders`, dan `quota_mutations`.
 
 ### Layanan Kecerdasan Buatan (AI)
-- **Speech-to-Text**: `openai/whisper-large-v3` via Hugging Face Inference API / fal-ai router.
-- **Summarization**: `meta-llama/Llama-3.1-8B-Instruct` via Hugging Face Serverless Chat Completion API.
+- **Speech-to-Text**: `openai/whisper-large-v3` via Hugging Face Inference API.
+- **Summarization (Primary)**: `google/gemma-4-31B-it` via Hugging Face Serverless Chat Completion API.
+- **Summarization (Fallback)**: `nvidia/nemotron-3-ultra-550b-a55b:free` via OpenRouter Chat Completion API.
 
 ---
 
@@ -96,25 +102,35 @@ Dalam kegiatan perkuliahan, rapat kerja, dan wawancara penelitian, pencatatan ma
 simpulkata/
 ├── backend/
 │   ├── src/
-│   │   ├── config/          # Konfigurasi database PostgreSQL
-│   │   ├── controllers/     # Controller logika bisnis (audio & auth)
-│   │   ├── routes/          # Definisi route Fastify (/api/auth, /api/process-audio, /api/history)
-│   │   ├── services/        # Layanan integrasi AI (Whisper, Llama, audio duration)
-│   │   └── server.js        # Entry point aplikasi Fastify
-│   ├── storage/uploads/     # Direktori penyimpanan berkas audio sementara
-│   ├── init.sql             # Skrip inisialisasi skema tabel & data awal database
-│   ├── Dockerfile           # Dockerfile backend Fastify
+│   │   ├── controllers/     # Logika endpoint (auth, user, audio, upload, payment, admin)
+│   │   ├── models/          # Data Access Object PostgreSQL (user, session, otp, transcript, order, log, quotaMutation)
+│   │   ├── routes/          # Definisi rute Fastify (/api/auth, /api/users, /api/process-audio, /api/orders, /api/admin)
+│   │   ├── services/        # AI (Whisper, Gemma 4, OpenRouter), email Resend, Midtrans, logging, retention scheduler
+│   │   ├── types/           # Deklarasi tipe & interface TypeScript backend
+│   │   ├── db.ts            # Pool koneksi PostgreSQL
+│   │   └── server.ts        # Entry point Fastify & healthcheck (/health, /api/health)
+│   ├── tests/               # 8 suite unit/white-box test Vitest (67 kasus uji)
+│   ├── storage/uploads/     # Direktori sementara berkas audio & chunk (otomatis dibersihkan)
+│   ├── init.sql             # Skrip inisialisasi skema PostgreSQL
+│   ├── Dockerfile           # Dockerfile backend Node/TypeScript
 │   ├── package.json
 │   └── .env.example         # Template environment variables backend
 ├── frontend/
 │   ├── src/
-│   │   ├── components/      # Komponen Vue (Dashboard.vue, Auth.vue, Home.vue)
-│   │   ├── App.vue          # Root component & reactive routing
-│   │   ├── main.js          # Entry point Vue 3
-│   │   └── style.css        # Tailwind CSS directives
-│   ├── Dockerfile           # Dockerfile frontend Nginx / Vite preview
+│   │   ├── components/      # Komponen UI modular (auth, home, dashboard, admin)
+│   │   ├── composables/     # Composable Vue (useCurrentUser)
+│   │   ├── controllers/     # Controller state & aksi frontend (auth, audio, history, profile)
+│   │   ├── models/          # Klien model API per domain (auth, user, audio, payment, admin)
+│   │   ├── router/          # Konfigurasi Vue Router (/privasi, /ketentuan, /dashboard, 404 fallback)
+│   │   ├── services/        # Instance Axios dengan relative path /api & interceptor token
+│   │   ├── types/           # Tipe TypeScript frontend
+│   │   ├── utils/           # Helper markdown, countdown retensi, wakeLock, formatters, clipboard
+│   │   ├── views/           # Halaman utama, legal, dashboard, riwayat, admin, dan 404
+│   │   ├── App.vue          # Root component
+│   │   └── main.ts          # Entry point Vue 3
+│   ├── Dockerfile           # Dockerfile frontend Nginx / Vite build
 │   ├── package.json
-│   └── vite.config.js
+│   └── vite.config.js       # Konfigurasi Vite + reverse proxy /api
 ├── referensi/
 │   ├── README.md            # Indeks seluruh artefak & dokumen IPPL
 │   ├── docs/                # Dokumen Word (.docx) SRS, SDD, Laporan Pengujian, & Excel Test Case
@@ -125,6 +141,10 @@ simpulkata/
 │   ├── Sequence/            # Diagram sequence PlantUML alur use-case (SD-01 s/d SD-21)
 │   ├── screenshots/         # Tangkapan layar bukti Black-Box Puppeteer
 │   └── TESTING_*.md         # Laporan Black-Box & White-Box Testing
+├── scripts/
+│   └── blackbox/            # Suite uji E2E otomatis Puppeteer (run-blackbox.mjs)
+├── CHANGELOG.md             # Catatan rilis versi (v1.0.0 s/d v1.1.0)
+├── LICENSE                  # Lisensi MIT
 ├── docker-compose.yml       # Konfigurasi multi-container Docker
 ├── .gitignore
 └── README.md
@@ -222,12 +242,20 @@ Konfigurasi backend disimpan di berkas `backend/.env`. Variabel yang tersedia:
 | `PORT` | Port server backend Fastify | `3000` |
 | `NODE_ENV` | Mode lingkungan | `development` / `production` |
 | `DB_URL` | URI koneksi PostgreSQL | `postgres://admin:secretpassword@localhost:5432/simpulkata_db` |
-| `HUGGINGFACE_API_KEY` | Token API dari Hugging Face | `hf_...` |
+| `HUGGINGFACE_API_KEY` | Token API utama Hugging Face | `your_huggingface_api_token_here` |
 | `HF_WHISPER_MODEL` | Model Speech-to-Text | `openai/whisper-large-v3` |
-| `HF_SUMMARY_MODEL` | Model LLM Summarization | `meta-llama/Llama-3.1-8B-Instruct` |
-| `JWT_SECRET` | Secret key untuk penandatanganan token JWT | `simpulkata-jwt-secret-key` |
-| `MAX_UPLOAD_SIZE_MB`| Batas ukuran berkas audio upload (dalam MB) | `50` |
+| `HF_SUMMARY_MODEL` | Model LLM Summarization utama | `google/gemma-4-31B-it` |
+| `OPENROUTER_API_KEY` | Token API OpenRouter (fallback opsional) | `your_openrouter_api_key_here` |
+| `OPENROUTER_SUMMARY_MODEL` | Model LLM cadangan via OpenRouter | `nvidia/nemotron-3-ultra-550b-a55b:free` |
+| `JWT_SECRET` | Secret key penandatanganan token JWT | `your_jwt_secret_key_change_in_production` |
+| `MAX_UPLOAD_SIZE_MB` | Batas ukuran unggah audio (MB) | `200` |
 | `UPLOAD_DIR` | Folder penyimpanan sementara berkas upload | `storage/uploads` |
+| `TRANSCRIPT_RETENTION_DAYS` | Masa retensi transkrip otomatis dalam hari (`0` = nonaktif) | `7` |
+| `RESEND_API_KEY` | API key layanan email OTP Resend | `your_resend_api_key_here` |
+| `EMAIL_FROM` | Alamat pengirim email OTP | `SimpulKata <onboarding@resend.dev>` |
+| `MIDTRANS_SERVER_KEY` | Server Key Midtrans Sandbox/Production | `SB-Mid-server-...` |
+| `MIDTRANS_CLIENT_KEY` | Client Key Midtrans Sandbox/Production | `SB-Mid-client-...` |
+| `MIDTRANS_IS_PRODUCTION` | Mode gateway pembayaran Midtrans | `false` |
 
 ---
 
@@ -237,7 +265,7 @@ Semua rute API utama diawali dengan `/api` (kecuali root healthcheck). Endpoint 
 
 ### 1. Health & Sistem
 - **`GET /health`** & **`GET /api/health`**
-  - Mengecek status server Fastify, lingkungan aktif, dan versi layanan (`1.0.1-beta`).
+  - Mengecek status server Fastify, lingkungan aktif, versi layanan (`1.1.0`), serta konfigurasi `retentionDays`.
 - **`GET /health/db`**
   - Mengecek status koneksi ke database PostgreSQL.
 
@@ -326,6 +354,23 @@ Semua rute API utama diawali dengan `/api` (kecuali root healthcheck). Endpoint 
   - Mengambil daftar seluruh transaksi pembayaran global dan ringkasan total pendapatan (*revenue stats*).
 - **`GET /api/admin/transactions/export`** *(Admin)*
   - Mengunduh laporan transaksi pembayaran global dalam format `.csv`.
+
+---
+
+## 🧪 Pengujian Perangkat Lunak
+
+Proyek ini dilengkapi pengujian White-Box (unit & branch coverage) dan Black-Box (E2E peramban):
+
+```bash
+# 1. White-Box Unit Test Backend (8 suite, 67 kasus uji)
+cd backend && npm test
+
+# 2. White-Box Test dengan V8 Code Coverage
+cd backend && npm run test:coverage
+
+# 3. Black-Box E2E Puppeteer (memerlukan aplikasi berjalan di http://localhost:8080)
+cd scripts/blackbox && node run-blackbox.mjs
+```
 
 ---
 
