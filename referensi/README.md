@@ -13,7 +13,6 @@ Direktori ini menyimpan seluruh dokumen spesifikasi formal, diagram arsitektur/U
 ### 2. Spesifikasi Markdown & Catatan Kerja
 - [`SRS.md`](SRS.md) — Versi Markdown *Software Requirements Specification* (`UC-01` s/d `UC-21`).
 - [`SDD.md`](SDD.md) — Versi Markdown *Software Design Description*.
-- [`CONTEKAN_DEMO.md`](CONTEKAN_DEMO.md) — Ringkasan tanya-jawab teknis & alur presentasi demo.
 
 ### 3. Diagram Desain & Arsitektur
 - [`Sequence/`](Sequence/) — 21 diagram sekuens PlantUML (`SD-01` s/d `SD-21`).
