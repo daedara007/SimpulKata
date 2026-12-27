@@ -15,6 +15,7 @@ Direktori ini menyimpan seluruh dokumen spesifikasi formal, diagram arsitektur/U
 - [`SDD.md`](SDD.md) — Versi Markdown *Software Design Description*.
 
 ### 3. Diagram Desain & Arsitektur
+- [`dfd/`](dfd/) — Berkas sumber Draw.io [`IPPL DFD.drawio`](dfd/IPPL%20DFD.drawio) dan 6 gambar PNG 2x DPI (**DFD Level 0**, **DFD Level 1**, serta **DFD Level 2** untuk Proses `1.0`–`4.0`).
 - [`Sequence/`](Sequence/) — 21 diagram sekuens PlantUML (`SD-01` s/d `SD-21`).
 - [`activity/IPPL Activity Diagram.drawio`](activity/IPPL%20Activity%20Diagram.drawio) — Berkas sumber Draw.io untuk seluruh Activity Diagram.
 - [`erd.puml`](erd.puml) — Diagram Relasi Entitas (*Entity Relationship Diagram*) PostgreSQL.
