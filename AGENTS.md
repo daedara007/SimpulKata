@@ -23,16 +23,17 @@
 ## 2. Arsitektur Sistem & Tech Stack
 
 ```
-[ Frontend (Vue 3 + Vite) ] :8080
+[ Frontend (Vue 3 Static Bundle via Nginx) ] :8080
        │ (Request relatif: /api/*)
        ▼
-[ Vite Dev / Reverse Proxy ] ───► Meneruskan ke backend internal
+[ Nginx Reverse Proxy (Docker) / Vite Dev Proxy (Lokal) ] ───► Meneruskan ke backend internal
        │
        ▼
-[ Backend (Fastify 4) ] :3000
-       ├── Auth (JWT + Bcrypt)
+[ Backend (Fastify 5) ] :3000
+       ├── Auth (JWT + Bcrypt + Refresh Token Rotation)
        ├── Audio Controller (Local duration pre-check via music-metadata)
-       ├── AI Service (Hugging Face Inference: Whisper & Llama 3.1)
+       ├── Retention Service (Hapus otomatis transkrip > 7 hari)
+       ├── AI Service (Hugging Face: Whisper & Gemma 4 + OpenRouter Fallback)
        └── Database Pool (pg)
               │
               ▼
@@ -71,7 +72,7 @@
 
 ### ⚠️ 1. Jangan Gunakan URL Absolut di Frontend (Reverse Proxy Invariant)
 - **ATURAN MUTLAK**: Seluruh panggilan API Axios di frontend **WAJIB** menggunakan *relative path* (contoh: `/api/auth/login`, `/api/process-audio`, `/api/history`).
-- **ALASAN**: Vite telah dikonfigurasi dengan reverse proxy (`frontend/vite.config.js`) yang meneruskan `/api` ke container backend (`BACKEND_URL=http://backend:3000` di Docker, atau `http://localhost:3000` di development lokal). Menggunakan URL absolut `http://localhost:3000` akan memicu *Mixed Content Error* dan kegagalan jaringan saat aplikasi diakses melalui Cloudflare Tunnel (HTTPS) atau jaringan LAN.
+- **ALASAN**: Di Docker produksi, Nginx (`frontend/nginx.conf.template` via `frontend/Dockerfile` multi-stage) meneruskan `/api/*` ke `BACKEND_URL=http://backend:3000`, sedangkan di development lokal Vite (`frontend/vite.config.js`) meneruskan `/api` ke `http://localhost:3000`. Menggunakan URL absolut `http://localhost:3000` akan memicu *Mixed Content Error* dan kegagalan jaringan saat aplikasi diakses melalui Cloudflare Tunnel (HTTPS) atau jaringan LAN.
 
 ### ⚠️ 2. Pre-Check Durasi Lokal Sebelum Pemanggilan AI (Quota Protection)
 - Durasi audio **WAJIB** diekstrak secara lokal terlebih dahulu menggunakan `aiService.getAudioDuration(filePath)` di `audioController.js`.

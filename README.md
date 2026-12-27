@@ -74,7 +74,7 @@ Dalam kegiatan perkuliahan, rapat kerja, dan wawancara penelitian, pencatatan ma
 ### Frontend
 - **Framework**: [Vue 3.5](https://vuejs.org/) (Composition API, `<script setup lang="ts">`) + TypeScript
 - **Routing**: [Vue Router 4](https://router.vuejs.org/)
-- **Build Tool**: [Vite 8](https://vitejs.dev/) (dengan reverse proxy `/api` ke backend)
+- **Build Tool & Web Server**: [Vite 8](https://vitejs.dev/) (build produksi & dev proxy lokal) + [Nginx](https://nginx.org/) (`nginx:alpine` multi-stage runtime & reverse proxy `/api/*` di Docker)
 - **Styling**: [Tailwind CSS 3](https://tailwindcss.com/)
 - **HTTP Client & Sanitizer**: [Axios](https://axios-http.com/) (JWT Bearer & Refresh Interceptor), [`marked`](https://marked.js.org/), [`dompurify`](https://github.com/cure53/DOMPurify)
 
@@ -128,12 +128,14 @@ simpulkata/
 │   │   ├── views/           # Halaman utama, legal, dashboard, riwayat, admin, dan 404
 │   │   ├── App.vue          # Root component
 │   │   └── main.ts          # Entry point Vue 3
-│   ├── Dockerfile           # Dockerfile frontend Nginx / Vite build
+│   ├── Dockerfile           # Multi-stage Dockerfile (Vite build -> Nginx alpine)
+│   ├── nginx.conf.template  # Konfigurasi Nginx SPA fallback & reverse proxy /api/*
 │   ├── package.json
-│   └── vite.config.js       # Konfigurasi Vite + reverse proxy /api
+│   └── vite.config.js       # Konfigurasi Vite + reverse proxy /api (development lokal)
 ├── referensi/
 │   ├── README.md            # Indeks seluruh artefak & dokumen IPPL
 │   ├── docs/                # Dokumen Word (.docx) SRS, SDD, Laporan Pengujian, & Excel Test Case
+│   ├── dfd/                 # DFD Level 0, Level 1, & Level 2 (Draw.io + 6 PNG 2x DPI)
 │   ├── SRS.md               # Software Requirements Specification (UC-01 s/d UC-21)
 │   ├── SDD.md               # Software Design Description (SDD)
 │   ├── erd.puml             # Diagram Entity Relationship (ERD)

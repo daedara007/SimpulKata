@@ -1,0 +1,57 @@
+server {
+    listen 8080;
+    listen [::]:8080;
+    server_name _;
+
+    server_tokens off;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Resolusi DNS internal Docker Compose agar IP container backend selalu ter-update
+    resolver 127.0.0.11 valid=30s ipv6=off;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript image/svg+xml;
+
+    # Reverse proxy /api/* ke backend Fastify (mendukung upload audio hingga 200MB+)
+    # Catatan: BACKEND_URL wajib tanpa trailing slash (contoh: http://backend:3000)
+    location ^~ /api/ {
+        set $backend_upstream "${BACKEND_URL}";
+        proxy_pass $backend_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        client_max_body_size 250m;
+        proxy_connect_timeout 60s;
+        proxy_send_timeout 300s;
+        proxy_read_timeout 300s;
+        proxy_request_buffering off;
+    }
+
+    # Aset hasil bundle Vite memiliki content hash sehingga aman di-cache jangka panjang
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    # Pastikan index.html selalu segar agar user langsung mendapat referensi aset terbaru
+    location = /index.html {
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    }
+
+    # SPA fallback untuk Vue Router (createWebHistory)
+    location / {
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        try_files $uri $uri/ /index.html;
+    }
+}
